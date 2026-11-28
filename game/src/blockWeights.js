@@ -1,54 +1,49 @@
-// The seven blocks of TILT and what each one weighs. Weight is what the island's balance reads:
-// positive weight drags its side down, negative weight is lift and pulls it up. `loose` blocks
-// slide off a steeply leaning island; `grip` blocks are the ones that hold a slope.
+// The seven blocks of TILT. Weight is the whole twist: a heavy block on the east side of the middle
+// pulls that side down, a balloon is negative weight and pushes its side up. Slips/grips decide what
+// rides downhill once the island leans hard, and the colours are what the texture painter uses.
 
 export const AIR = 0;
 
-export const TURF = 1;
-export const SLATE = 2;
-export const DUNE = 3;
-export const BALLOON = 4;
-export const ANCHOR = 5;
-export const CRYSTAL = 6;
-export const EMBER = 7;
+const table = {
+  turf:    { id: 1, name: 'Turf',    weight: 1.0,  slips: false, grips: false, base: '#7fb84b', trim: '#5d8f35', points: 0,  highPoints: 0 },
+  slate:   { id: 2, name: 'Slate',   weight: 1.6,  slips: false, grips: false, base: '#7d8390', trim: '#5b616c', points: 0,  highPoints: 0 },
+  dune:    { id: 3, name: 'Dune',    weight: 0.7,  slips: true,  grips: false, base: '#e3c98c', trim: '#c2a467', points: 0,  highPoints: 0 },
+  balloon: { id: 4, name: 'Balloon', weight: -0.75, slips: true, grips: false, base: '#e8574a', trim: '#ffd9c2', points: 20, highPoints: 0 },
+  anchor:  { id: 5, name: 'Anchor',  weight: 4.2,  slips: false, grips: true,  base: '#4b5a6b', trim: '#9fb3c4', points: 15, highPoints: 0 },
+  crystal: { id: 6, name: 'Crystal', weight: 0.25, slips: false, grips: false, base: '#7ce0d6', trim: '#f2fffb', points: 15, highPoints: 30 },
+  ember:   { id: 7, name: 'Ember',   weight: 2.4,  slips: false, grips: false, base: '#d9753a', trim: '#ffe0a3', points: 10, highPoints: 0 },
+};
 
-/**
- * Indexed by block id. Every entry is one of the game's seven block types:
- *   weight  — balance moment per block (negative lifts)
- *   loose   — slides downhill past SLIDE_TILT degrees
- *   grip    — never slides, whatever the lean
- *   colour  — the colour its generated texture is built from
- */
-export const BLOCKS = [
-  null,
-  { id: TURF, name: 'Turf', weight: 1.0, loose: false, grip: false, colour: '#7fb84b', trim: '#5d8f35', score: 0, high: 0 },
-  { id: SLATE, name: 'Slate', weight: 1.6, loose: false, grip: false, colour: '#7d8390', trim: '#5b616c', score: 0, high: 0 },
-  { id: DUNE, name: 'Dune', weight: 0.7, loose: true, grip: false, colour: '#e3c98c', trim: '#c2a467', score: 0, high: 0 },
-  { id: BALLOON, name: 'Balloon', weight: -0.75, loose: true, grip: false, colour: '#e8574a', trim: '#ffd9c2', score: 20, high: 0 },
-  { id: ANCHOR, name: 'Anchor', weight: 4.2, loose: false, grip: true, colour: '#4b5a6b', trim: '#9fb3c4', score: 15, high: 0 },
-  { id: CRYSTAL, name: 'Crystal', weight: 0.25, loose: false, grip: false, colour: '#7ce0d6', trim: '#f2fffb', score: 15, high: 30 },
-  { id: EMBER, name: 'Ember', weight: 2.4, loose: false, grip: false, colour: '#d9753a', trim: '#ffe0a3', score: 10, high: 0 },
-];
+/** Indexed by block id, 0 = air. */
+export const BLOCKS = [null, table.turf, table.slate, table.dune, table.balloon, table.anchor, table.crystal, table.ember];
 
-/** Hotbar order, keys 1 to 7. */
-export const HOTBAR = [TURF, SLATE, DUNE, BALLOON, ANCHOR, CRYSTAL, EMBER];
+/** Hotbar order; keys 1 to 7 select these. */
+export const HOTBAR = [table.turf.id, table.slate.id, table.dune.id, table.balloon.id, table.anchor.id, table.crystal.id, table.ember.id];
 
-export function isSolid(id) {
-  return id !== AIR;
+export const TURF = table.turf.id;
+export const SLATE = table.slate.id;
+export const DUNE = table.dune.id;
+export const BALLOON = table.balloon.id;
+export const ANCHOR = table.anchor.id;
+export const CRYSTAL = table.crystal.id;
+export const EMBER = table.ember.id;
+
+export function isAir(id) {
+  return id === AIR;
 }
 
 export function weightOf(id) {
   return id === AIR ? 0 : BLOCKS[id].weight;
 }
 
-export function nameOf(id) {
+export function labelOf(id) {
   return id === AIR ? 'Air' : BLOCKS[id].name;
 }
 
-/** Score for placing `id` at local height `y` (crystals pay more the higher they sit). */
-export function placementScore(id, y, scoreTable) {
+/** Score a placement earns: base points plus the high-altitude bonus a crystal gets up high. */
+export function pointsFor(id, y, points) {
   if (id === AIR) return 0;
   const block = BLOCKS[id];
-  const bonus = y >= scoreTable.crystalHighY ? block.high : 0;
-  return block.score + bonus + scoreTable.place;
+  const high = y >= points.crystalFrom ? block.highPoints : 0;
+  return points.place + block.points + high;
 }

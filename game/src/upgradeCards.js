@@ -1,112 +1,93 @@
-// The daybreak choice: three cards, one pick, exact numbers and a real cost. The numbers are fixed
-// here and applied in game.js: Balloon Cluster lifts the heavy side by 30% for 10 score, Anchor
-// Chain takes 5 degrees off the lean for 100 score, Extra Sunlight adds two minutes for free.
-// Taking one family twice pays a set bonus, and the card says so before you pick it.
+// The daybreak choice: one pick from three island upgrades, every number exact and every cost real.
+// A family taken a second time upgrades its effect and pays a set bonus, and the card says which
+// numbers you will get before you commit. Applying the pick is game.js's job.
 
-export const UPGRADE_FAMILIES = {
+export const FAMILIES = {
   balloon: {
-    family: 'Balloon Cluster',
     tag: 'LIFT',
+    family: 'Balloon Cluster',
     icon: '◎',
-    numbers: '+30% lift on the heavy side · −10 score',
-    desc: 'A cluster of balloons is tied to the side the island is falling toward. That side\'s weight leans 30% less.',
-    setBonus: 'SET 2/2: lift +60% total on that side.',
-    setNumbers: '+60% lift total · −10 score',
     cost: 10,
+    first: { numbers: '+30% lift on the falling side · −10 score', line: 'A cluster tied to the side the island leans toward; that side weighs 30% less.' },
+    again: { numbers: '+60% lift total on that side · −10 score', line: 'A second cluster doubles the lift on the same side.' },
+    setBonus: 'SET 2/2: +60% lift total on that side.',
   },
   anchor: {
-    family: 'Anchor Chain',
     tag: 'STABILITY',
+    family: 'Anchor Chain',
     icon: '⚓',
-    numbers: 'Tilt −5° at once, and −5° from every later lean · −100 score',
-    desc: 'A chain of anchors bites the island\'s rim and holds it. The lean you carry drops by five degrees immediately.',
-    setBonus: 'SET 2/2: a further −3° of lean.',
-    setNumbers: 'Tilt −8° total · −100 score',
     cost: 100,
+    first: { numbers: 'Lean −5° immediately · −100 score', line: 'A chain bites the rim and takes five degrees of lean off right now.' },
+    again: { numbers: 'Lean −8° immediately · −100 score', line: 'The chain tightens: eight degrees off the lean instead of five.' },
+    setBonus: 'SET 2/2: −8° instead of −5°.',
   },
   sun: {
-    family: 'Extra Sunlight',
     tag: 'TIME',
+    family: 'Extra Sunlight',
     icon: '☀',
-    numbers: '+2:00 on the clock · free',
-    desc: 'The sun lingers above the cloud sea. Two extra minutes to climb, no score spent.',
-    setBonus: 'SET 2/2: +1:30 more on the clock.',
-    setNumbers: '+3:30 total on the clock · free',
     cost: 0,
+    first: { numbers: '+2:00 on the clock · free', line: 'The sun lingers above the cloud sea, giving you two more minutes.' },
+    again: { numbers: '+3:30 on the clock · free', line: 'The sun lingers much longer: three and a half more minutes.' },
+    setBonus: 'SET 2/2: +3:30 instead of +2:00.',
   },
 };
 
-const ORDER = ['balloon', 'anchor', 'sun'];
+const DEAL_ORDER = ['balloon', 'anchor', 'sun'];
+
+function line(text, className) {
+  const node = document.createElement('div');
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
 
 export function createUpgradePicker(root, cardsEl, metaEl, scoreEl) {
-  let onPick = () => {};
-  let dealt = 0;
+  let pick = () => {};
 
   function show({ dawn, score, counts, side }) {
-    dealt = dawn;
     cardsEl.textContent = '';
-    metaEl.textContent = `Dawn ${dawn} · pick one upgrade for the island`;
+    metaEl.textContent = `Dawn ${dawn} · take one island upgrade`;
     scoreEl.textContent = `Score ${Math.round(score)}`;
+    const sideName = side >= 0 ? 'east' : 'west';
 
-    for (const key of ORDER) {
-      const def = UPGRADE_FAMILIES[key];
+    DEAL_ORDER.forEach((key) => {
+      const def = FAMILIES[key];
       const taken = counts[key] ?? 0;
-      const becomesSet = taken >= 1;
-      const afford = score >= def.cost;
-      const sideName = side > 0 ? 'east' : 'west';
-      const numbers = becomesSet ? def.setNumbers : def.numbers;
+      const repeats = taken > 0;
+      const effect = repeats ? def.again : def.first;
+      const affordable = score >= def.cost;
 
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'ucard';
-      card.disabled = !afford;
+      card.disabled = !affordable;
 
-      const fam = document.createElement('div');
-      fam.className = 'fam';
-      fam.textContent = `${def.tag} · ${taken > 0 ? `taken ${taken}×` : 'new'}`;
-      const icon = document.createElement('div');
-      icon.className = 'ico';
-      icon.textContent = def.icon;
+      card.append(line(`${def.tag} · ${repeats ? `taken ${taken}×` : 'new'}`, 'fam'));
+      card.append(line(def.icon, 'ico'));
       const title = document.createElement('h3');
       title.textContent = def.family;
-      const num = document.createElement('div');
-      num.className = 'num';
-      num.textContent = key === 'balloon' ? numbers.replace('the heavy side', `the ${sideName} side`) : numbers;
-      const desc = document.createElement('div');
-      desc.className = 'desc';
-      desc.textContent = key === 'balloon' ? `${def.desc.replace('the side the island is falling toward', `the ${sideName} side`)} ${becomesSet ? '' : ''}` : def.desc;
-      const set = document.createElement('div');
-      set.className = becomesSet ? 'set' : 'set off';
-      set.textContent = becomesSet ? def.setBonus : 'Pick again for the 2/2 set bonus';
-      if (becomesSet) {
-        const badge = document.createElement('div');
-        badge.className = 'fam';
-        badge.textContent = 'SET BONUS';
-        card.append(badge);
-      }
-      if (!afford) {
-        const need = document.createElement('div');
-        need.className = 'set off';
-        need.textContent = `Needs ${def.cost} score — you have ${Math.round(score)}`;
-        card.append(need);
-      }
+      card.append(title);
+      const numbers = key === 'balloon' ? effect.numbers.replace('the falling side', `the ${sideName} side`) : effect.numbers;
+      card.append(line(numbers, 'num'));
+      const desc = key === 'balloon' ? effect.line.replace('the side the island leans toward', `the ${sideName} side`) : effect.line;
+      card.append(line(desc, 'desc'));
+      card.append(line(repeats ? def.setBonus : 'Pick this again later for the 2/2 set bonus', repeats ? 'set' : 'set off'));
+      if (!affordable) card.append(line(`Needs ${def.cost} score — you have ${Math.round(score)}`, 'set off'));
 
-      card.append(fam, icon, title, num, desc, set);
       card.addEventListener('click', () => {
-        if (card.disabled) return;
+        if (!affordable) return;
         root.classList.add('hidden');
-        onPick({ key, side: side > 0 ? 1 : -1, taken, cost: def.cost });
+        pick({ key, side: side >= 0 ? 1 : -1, cost: def.cost, taken });
       });
       cardsEl.appendChild(card);
-    }
+    });
 
     root.classList.remove('hidden');
-    metaEl.textContent = `Dawn ${dawn} · pick one upgrade for the island`;
   }
 
   function hide() {
     root.classList.add('hidden');
   }
 
-  return { show, hide, onPick: (cb) => { onPick = cb; } };
+  return { show, hide, onPick: (fn) => { pick = fn; } };
 }

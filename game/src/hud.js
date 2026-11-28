@@ -1,53 +1,70 @@
-// The in-play HUD: goal and height, the sun clock, the score, the hotbar with the seven blocks, and
-// the big tilt dial. Every number is set here; the dial itself is painted by tiltMeter.js.
+// The in-play HUD. It reads the run object straight (the game keeps it current every step) and only
+// touches the DOM: height against the ring, the sun clock, score, the hotbar, the standing goal line
+// and the big tilt dial. The dial's pixels come from tiltMeter.js.
 import { BLOCKS, HOTBAR } from './blockWeights.js';
-import { RING_HEIGHT } from './config.js';
+import { RING } from './config.js';
 import { createTiltMeter } from './tiltMeter.js';
 
-const BLOCKS_TO_RING = RING_HEIGHT - 1;
+const BLOCKS_UP = RING;
 
-function clock(seconds) {
+function stamp(seconds) {
   const s = Math.max(0, Math.floor(seconds));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
 export function createHud(root) {
-  const els = {
+  const el = {
     height: root.querySelector('#heightValue'),
     clock: root.querySelector('#clockValue'),
     day: root.querySelector('#dayTag'),
     score: root.querySelector('#scoreValue'),
-    fill: root.querySelector('#sunFill'),
-    icon: root.querySelector('#sunIcon'),
+    sunFill: root.querySelector('#sunFill'),
+    sunIcon: root.querySelector('#sunIcon'),
     hotbar: root.querySelector('#hotbar'),
     goal: root.querySelector('#goalValue'),
-    tiltSide: root.querySelector('#tiltSide'),
+    side: root.querySelector('#tiltSide'),
   };
   const meter = createTiltMeter(root.querySelector('#tiltCanvas'));
 
   const slots = HOTBAR.map((id, index) => {
     const block = BLOCKS[id];
-    const el = document.createElement('div');
-    el.className = 'slot';
-    el.innerHTML = `<span class="key">${index + 1}</span><span class="swatch" style="background:${block.colour}"></span><span>${block.name}</span>`;
-    els.hotbar.appendChild(el);
-    return el;
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    const key = document.createElement('span');
+    key.className = 'key';
+    key.textContent = String(index + 1);
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    swatch.style.background = block.base;
+    const name = document.createElement('span');
+    name.textContent = block.name;
+    slot.append(key, swatch, name);
+    el.hotbar.appendChild(slot);
+    return slot;
   });
 
   function update(run) {
-    els.height.textContent = `${Math.max(0, run.height).toFixed(0)} / ${BLOCKS_TO_RING}`;
-    els.score.textContent = String(Math.round(run.score));
-    els.clock.textContent = clock(run.remaining);
-    els.day.textContent = `Day ${run.dawn} · ${run.phase}`;
-    const p = Math.min(1, run.progress);
-    els.fill.style.width = `${p * 100}%`;
-    els.icon.style.left = `${p * 100}%`;
-    els.goal.textContent = run.height >= BLOCKS_TO_RING - 1 ? 'Touch the ring!' : 'Reach the ring';
-    const side = run.tiltDirX > 0.35 ? 'FALLS EAST' : run.tiltDirX < -0.35 ? 'FALLS WEST' : run.tiltDirZ > 0 ? 'FALLS SOUTH' : 'FALLS NORTH';
-    els.tiltSide.textContent = Math.abs(run.tilt) < 2 ? 'LEVEL' : side;
-    slots.forEach((el, index) => el.classList.toggle('active', index === run.slot));
+    const climbed = Math.max(0, Math.round(run.height));
+    el.height.textContent = String(Math.min(BLOCKS_UP, climbed));
+    el.score.textContent = String(Math.round(run.score));
+    el.clock.textContent = stamp(run.remaining);
+    el.day.textContent = `Day ${run.dawn} · ${run.phase}`;
+    const progress = Math.min(1, Math.max(0, run.progress));
+    el.sunFill.style.width = `${progress * 100}%`;
+    el.sunIcon.style.left = `${progress * 100}%`;
+    el.goal.textContent = climbed >= BLOCKS_UP - 2 ? 'Touch the ring!' : 'Reach the ring';
+
+    let side = 'LEVEL';
+    if (Math.abs(run.tilt) >= 2) {
+      if (run.tiltDirX > 0.35) side = 'FALLS EAST';
+      else if (run.tiltDirX < -0.35) side = 'FALLS WEST';
+      else side = run.tiltDirZ > 0 ? 'FALLS SOUTH' : 'FALLS NORTH';
+    }
+    el.side.textContent = side;
+
+    slots.forEach((slot, index) => slot.classList.toggle('active', index === run.slot));
     meter.draw(run.tilt, run.tiltDirX, run.tiltDirZ, run.camYaw);
   }
 
-  return { update, meter };
+  return { update, meter, blocksUp: BLOCKS_UP };
 }

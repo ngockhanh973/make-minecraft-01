@@ -1,24 +1,29 @@
-// The title card: the name, the rules in one breath, the four counted numbers (7 block types,
-// 3 ways to lose, 1 island, 40 blocks to the ring), the controls, and the start button.
+// The title card: the name, the one-breath rules, the four counted numbers, the controls, the ways
+// to lose in words, the best run so far and the start button. It never owns game state; the rules
+// module tells it what the best run is and listens for the begin click.
 export function createTitleScreen(root) {
   const bestLine = root.querySelector('#bestLine');
-  const begin = root.querySelector('#beginBtn');
-  let onBegin = () => {};
+  const lossLine = root.querySelector('#lossLine');
+  const beginBtn = root.querySelector('#beginBtn');
+  let begin = () => {};
 
-  begin.addEventListener('click', () => onBegin());
+  beginBtn.addEventListener('click', () => begin());
 
   function show(best) {
-    root.classList.remove('hidden');
-    if (!best || (!best.score && !best.time)) {
+    const record = best ?? { score: 0, time: '' };
+    if (!record.score && !record.time) {
       bestLine.textContent = 'No island built yet';
     } else {
-      bestLine.textContent = `Best score ${best.score}${best.time ? ` · best time ${best.time}` : ''}`;
+      const time = record.time ? ` · best time ${record.time}` : '';
+      bestLine.textContent = `Best score ${record.score}${time}`;
     }
+    lossLine.textContent = 'You lose three ways: capsize past 40°, sink below the clouds, or let the sun set before the ring.';
+    root.classList.remove('hidden');
   }
 
   function hide() {
     root.classList.add('hidden');
   }
 
-  return { show, hide, onBegin: (cb) => { onBegin = cb; } };
+  return { show, hide, onBegin: (fn) => { begin = fn; } };
 }

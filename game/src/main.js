@@ -1,90 +1,127 @@
-// Boot and the one loop: input is read every frame, the game advances in fixed 1/60 s steps and the
-// renderer paints what is there. Title, play, paused, won and lost screens.
-//
-// ?seed=N fixes the world. ?shot=start|play|end (with &seed=N) stages that scene instead of running
-// the loop, paints it twice and sets window.__shotReady for a screenshot.
-import { BEST_KEY, STEP, VIEW } from './config.js';
-import { createRandom } from './random.js';
-import { createGame, MODE_LOST, MODE_PAUSED, MODE_PLAY, MODE_TITLE, MODE_WON } from './game.js';
-import { ACTION_CONFIRM, ACTION_PAUSE, createInput } from './input.js';
-import { createRenderer } from './render.js';
+// Boot. Builds the island and every system once, hands them to the rules, then advances the world in
+// fixed 1/60 s steps and paints a frame. Pause and restart are wired here because they are about the
+// page (pointer lock, overlays), not about the island. ?shot=title|play|upgrade|end stages a still.
+import { createBalance } from './islandBalance.js';
+import { createDayCycle } from './dayCycle.js';
+import { createDebriefScreen } from './debriefScreen.js';
+import { createBanners } from './hudFeedback.js';
+import { MODE, createGame } from './game.js';
+import { createHud } from './hud.js';
+import { createIslandView } from './islandView.js';
+import { createPlayerBody } from './playerBody.js';
+import { createControls } from './playerControls.js';
+import { createSlider } from './slidePhysics.js';
+import { createSkyAnchor } from './skyAnchor.js';
+import { createTitleScreen } from './titleScreen.js';
+import { createUpgradePicker } from './upgradeCards.js';
+import { createWorld } from './voxelWorld.js';
 import { stageShot } from './shots.js';
 
-const MAX_FRAME = 0.25;
-const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+const STEP = 1 / 60;
+const MAX_FRAME = 0.08;
 
 const canvas = document.getElementById('game');
-const game = createGame(createRandom(seed));
-const renderer = createRenderer(canvas);
+const hudRoot = document.getElementById('hud');
+const pauseScreen = document.getElementById('pauseScreen');
 
-function readBest() {
-  try {
-    return Number.parseInt(window.localStorage.getItem(BEST_KEY) ?? '0', 10) || 0;
-  } catch {
-    return 0;
-  }
+const view = createIslandView(canvas);
+const world = createWorld();
+view.attachWorld(world);
+
+const balance = createBalance(world);
+const slider = createSlider(view, world);
+const anchor = createSkyAnchor(view);
+const day = createDayCycle(view);
+const player = createPlayerBody(world);
+const controls = createControls(canvas);
+const hud = createHud(hudRoot);
+const banners = createBanners(document.getElementById('banners'), document.getElementById('toast'));
+
+const screens = {
+  title: createTitleScreen(document.getElementById('titleScreen')),
+  upgrade: createUpgradePicker(
+    document.getElementById('upgradeScreen'),
+    document.getElementById('upgradeCards'),
+    document.getElementById('upgradeMeta'),
+    document.getElementById('upgradeScore'),
+  ),
+  debrief: createDebriefScreen(document.getElementById('debriefScreen')),
+  pause: pauseScreen,
+};
+
+const game = createGame({ view, world, balance, slider, anchor, day, hud, banners, controls, player, screens });
+
+function pause() {
+  if (game.run.mode !== MODE.build) return;
+  game.run.mode = MODE.paused;
+  pauseScreen.classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock?.();
 }
 
-function runShot(name) {
-  const best = stageShot(name, game);
-  const mouse = { x: VIEW.width / 2 + 40, y: VIEW.height / 2 + 30 };
+function resume() {
+  if (game.run.mode !== MODE.paused) return;
+  pauseScreen.classList.add('hidden');
+  game.run.mode = MODE.build;
+  controls.lock();
+}
+
+// Losing pointer lock means the player let go of the mouse: hold the island still until they return.
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement !== canvas) pause();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause();
+});
+pauseScreen.addEventListener('click', resume);
+canvas.addEventListener('mousedown', () => {
+  if (game.run.mode === MODE.paused) resume();
+  else if (game.run.mode === MODE.build && !document.pointerLockElement) controls.lock();
+});
+
+function fit() {
+  view.resize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', fit);
+fit();
+
+const params = new URLSearchParams(window.location.search);
+const shot = params.get('shot');
+
+if (shot) {
+  // A staged screenshot frame: paint a few times so the WebGL canvas is settled, then say so.
+  stageShot(shot, game);
   let painted = 0;
-  function paint() {
-    renderer.draw(game, mouse, best);
+  const paint = () => {
+    game.frame();
     painted += 1;
-    if (painted < 2) requestAnimationFrame(paint);
+    if (painted < 3) requestAnimationFrame(paint);
     else window.__shotReady = true;
-  }
+  };
   requestAnimationFrame(paint);
-}
+} else {
+  game.reset();
+  game.run.mode = MODE.title;
+  hudRoot.classList.add('hidden');
+  screens.title.show(game.run.best);
 
-function runGame() {
-  const input = createInput(canvas, VIEW);
-  let best = readBest();
-  let accumulator = 0;
-  let last = performance.now();
+  let previous = performance.now();
+  let pending = 0;
 
-  function finish() {
-    if (game.run.mode === MODE_WON && (best === 0 || game.run.time < best)) {
-      best = Math.floor(game.run.time);
-      try {
-        window.localStorage.setItem(BEST_KEY, String(best));
-      } catch {
-        // Storage can be off: the best time then lasts this visit only.
-      }
+  function tick(now) {
+    requestAnimationFrame(tick);
+    pending += Math.min((now - previous) / 1000, MAX_FRAME);
+    previous = now;
+
+    if (controls.takePause()) {
+      if (game.run.mode === MODE.build) pause();
+      else if (game.run.mode === MODE.paused) resume();
     }
-  }
 
-  function frame(now) {
-    requestAnimationFrame(frame);
-    accumulator += Math.min((now - last) / 1000, MAX_FRAME);
-    last = now;
-    const actions = input.takeActions();
-    const { run } = game;
-    if (actions & ACTION_CONFIRM && (run.mode === MODE_TITLE || run.mode === MODE_WON || run.mode === MODE_LOST)) {
-      game.reset();
-      run.mode = MODE_PLAY;
-      input.takeClicks();
-    } else if (actions & ACTION_PAUSE && run.mode === MODE_PLAY) run.mode = MODE_PAUSED;
-    else if (actions & (ACTION_PAUSE | ACTION_CONFIRM) && run.mode === MODE_PAUSED) run.mode = MODE_PLAY;
-    while (accumulator >= STEP) {
-      const clicks = input.takeClicks();
-      const before = run.mode;
-      game.step(STEP, { move: input.move(), jump: input.jump(), slot: input.takeSlot(), dig: clicks.dig, place: clicks.place, mouse: input.mouse });
-      if (before === MODE_PLAY && run.mode !== MODE_PLAY && run.mode !== MODE_PAUSED) finish();
-      accumulator -= STEP;
+    while (pending >= STEP) {
+      game.step(STEP);
+      pending -= STEP;
     }
-    renderer.draw(game, input.mouse, best);
+    game.frame();
   }
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && game.run.mode === MODE_PLAY) game.run.mode = MODE_PAUSED;
-  });
-  requestAnimationFrame(frame);
+  requestAnimationFrame(tick);
 }
-
-if (shot) runShot(shot);
-else runGame();

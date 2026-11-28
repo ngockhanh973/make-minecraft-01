@@ -1,45 +1,43 @@
-// A grid walk from the eye along the look direction (Amanatides–Woo): returns the first solid block
-// hit and which face was crossed, so the game can break it or place against it. Works in island-local
-// coordinates, which is where the voxel grid lives.
+// A straight walk through the block grid (the Amanatides–Woo traversal) from the eye along the look
+// vector. It gives back the first solid cell and the face it was entered through, which is what the
+// break and place actions need. Island-local space, like the grid itself.
 import { AIR } from './blockWeights.js';
 
-export function castRay(world, ox, oy, oz, dx, dy, dz, maxDist) {
-  let x = Math.floor(ox);
-  let y = Math.floor(oy);
-  let z = Math.floor(oz);
+export function pickCell(world, origin, dir, reach) {
+  let x = Math.floor(origin.x);
+  let y = Math.floor(origin.y);
+  let z = Math.floor(origin.z);
+  let face = { x: 0, y: 1, z: 0 };
+  if (world.get(x, y, z) !== AIR) return { x, y, z, face };
 
-  if (world.get(x, y, z) !== AIR) return { x, y, z, nx: 0, ny: 1, nz: 0 };
+  const stepX = Math.sign(dir.x);
+  const stepY = Math.sign(dir.y);
+  const stepZ = Math.sign(dir.z);
 
-  const stepX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
-  const stepY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
-  const stepZ = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+  const dx = dir.x === 0 ? Infinity : Math.abs(1 / dir.x);
+  const dy = dir.y === 0 ? Infinity : Math.abs(1 / dir.y);
+  const dz = dir.z === 0 ? Infinity : Math.abs(1 / dir.z);
 
-  const invX = dx === 0 ? Infinity : Math.abs(1 / dx);
-  const invY = dy === 0 ? Infinity : Math.abs(1 / dy);
-  const invZ = dz === 0 ? Infinity : Math.abs(1 / dz);
+  let nearX = dir.x === 0 ? Infinity : (stepX > 0 ? x + 1 - origin.x : origin.x - x) * dx;
+  let nearY = dir.y === 0 ? Infinity : (stepY > 0 ? y + 1 - origin.y : origin.y - y) * dy;
+  let nearZ = dir.z === 0 ? Infinity : (stepZ > 0 ? z + 1 - origin.z : origin.z - z) * dz;
 
-  let tMaxX = dx === 0 ? Infinity : (stepX > 0 ? x + 1 - ox : ox - x) * invX;
-  let tMaxY = dy === 0 ? Infinity : (stepY > 0 ? y + 1 - oy : oy - y) * invY;
-  let tMaxZ = dz === 0 ? Infinity : (stepZ > 0 ? z + 1 - oz : oz - z) * invZ;
-
-  let normal = { x: 0, y: 0, z: 0 };
-  for (let i = 0; i < 64; i += 1) {
-    const t = Math.min(tMaxX, tMaxY, tMaxZ);
-    if (t > maxDist) return null;
-    if (tMaxX <= tMaxY && tMaxX <= tMaxZ) {
+  for (let guard = 0; guard < 72; guard += 1) {
+    if (Math.min(nearX, nearY, nearZ) > reach) return null;
+    if (nearX <= nearY && nearX <= nearZ) {
       x += stepX;
-      tMaxX += invX;
-      normal = { x: -stepX, y: 0, z: 0 };
-    } else if (tMaxY <= tMaxZ) {
+      nearX += dx;
+      face = { x: -stepX, y: 0, z: 0 };
+    } else if (nearY <= nearZ) {
       y += stepY;
-      tMaxY += invY;
-      normal = { x: 0, y: -stepY, z: 0 };
+      nearY += dy;
+      face = { x: 0, y: -stepY, z: 0 };
     } else {
       z += stepZ;
-      tMaxZ += invZ;
-      normal = { x: 0, y: 0, z: -stepZ };
+      nearZ += dz;
+      face = { x: 0, y: 0, z: -stepZ };
     }
-    if (world.get(x, y, z) !== AIR) return { x, y, z, nx: normal.x, ny: normal.y, nz: normal.z };
+    if (world.get(x, y, z) !== AIR) return { x, y, z, face };
   }
   return null;
 }

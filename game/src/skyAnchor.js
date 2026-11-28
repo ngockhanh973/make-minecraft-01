@@ -1,69 +1,75 @@
-// The sky-anchor: a glowing ring hanging 40 blocks above the island's middle, with a slow-spinning
-// halo of motes. Touch it and the run is won. It is fixed in the world, not on the island, so a
-// leaning island really does carry your tower away from it.
-import { RING_HEIGHT } from './config.js';
+// The sky-anchor: a glowing ring hanging forty blocks over the island's middle, with a soft halo, a
+// faint beam down toward the island and a halo of motes orbiting it. It is fixed in the world and not
+// on the island, so a leaning island really does carry your tower away from it. Touch it to win.
+import { RING } from './config.js';
+
+const TOUCH_RADIUS = 3.4;
+const MOTES = 26;
 
 export function createSkyAnchor(view) {
   const { THREE } = view;
   const group = new THREE.Group();
-  group.position.set(0, RING_HEIGHT, 0);
+  group.position.set(0, RING, 0);
   view.scene.add(group);
 
-  const ring = new THREE.Mesh(
+  const band = new THREE.Mesh(
     new THREE.TorusGeometry(2.6, 0.28, 12, 48),
     new THREE.MeshBasicMaterial({ color: 0xfff0b8 }),
   );
-  group.add(ring);
+  group.add(band);
 
-  const glow = new THREE.Mesh(
+  const halo = new THREE.Mesh(
     new THREE.TorusGeometry(2.6, 0.75, 12, 40),
     new THREE.MeshBasicMaterial({ color: 0xffb54a, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
-  group.add(glow);
+  group.add(halo);
 
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.6, 26, 12, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffd487, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }),
+    new THREE.CylinderGeometry(0.16, 0.62, 26, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffd487, transparent: true, opacity: 0.15, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
   beam.position.y = 13.5;
   group.add(beam);
 
   const motes = [];
-  for (let i = 0; i < 26; i += 1) {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: view.moteTexture, color: 0xffe9b0, transparent: true, opacity: 0.9, depthWrite: false }));
-    const angle = (i / 26) * Math.PI * 2;
+  for (let i = 0; i < MOTES; i += 1) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: view.moteTexture,
+      color: 0xffe9b0,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    }));
+    const at = (i / MOTES) * Math.PI * 2;
     const radius = 3.2 + Math.random() * 1.8;
-    sprite.position.set(Math.cos(angle) * radius, (Math.random() - 0.5) * 2.2, Math.sin(angle) * radius);
     const size = 0.28 + Math.random() * 0.4;
     sprite.scale.set(size, size, 1);
     group.add(sprite);
-    motes.push({ sprite, angle, radius, speed: 0.25 + Math.random() * 0.4, bob: Math.random() * Math.PI * 2 });
+    motes.push({ sprite, at, radius, drift: 0.25 + Math.random() * 0.4, bob: Math.random() * Math.PI * 2 });
   }
 
-  let time = 0;
+  let clock = 0;
 
   function update(dt) {
-    time += dt;
-    group.position.y = RING_HEIGHT + Math.sin(time * 0.7) * 0.35;
+    clock += dt;
+    group.position.y = RING + Math.sin(clock * 0.7) * 0.35;
     group.rotation.y += dt * 0.25;
-    ring.rotation.z = Math.sin(time * 0.5) * 0.12;
-    const pulse = 1 + Math.sin(time * 2.2) * 0.06;
-    glow.scale.setScalar(pulse);
+    band.rotation.z = Math.sin(clock * 0.5) * 0.12;
+    halo.scale.setScalar(1 + Math.sin(clock * 2.2) * 0.06);
     for (const mote of motes) {
-      mote.angle += dt * mote.speed;
-      mote.sprite.position.x = Math.cos(mote.angle) * mote.radius;
-      mote.sprite.position.z = Math.sin(mote.angle) * mote.radius;
-      mote.sprite.position.y = Math.sin(time * 1.1 + mote.bob) * 1.4;
+      mote.at += dt * mote.drift;
+      mote.sprite.position.set(
+        Math.cos(mote.at) * mote.radius,
+        Math.sin(clock * 1.1 + mote.bob) * 1.4,
+        Math.sin(mote.at) * mote.radius,
+      );
     }
   }
 
-  /** Whether a world-space point (the player's head) is touching the ring. */
+  /** Is a world-space point (the player's eye) touching the ring? */
   function touchesWorld(point) {
-    const dx = point.x - group.position.x;
-    const dy = point.y - group.position.y;
-    const dz = point.z - group.position.z;
-    return Math.hypot(dx, dy, dz) < 3.4;
+    return Math.hypot(point.x - group.position.x, point.y - group.position.y, point.z - group.position.z) < TOUCH_RADIUS;
   }
 
-  return { group, update, touchesWorld, height: RING_HEIGHT };
+  return { group, update, touchesWorld, height: RING };
 }

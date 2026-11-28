@@ -1,108 +1,109 @@
-// The debrief: the grade, the final score in big numbers, what ended the run, the stats, and a chart
-// of how high the player stood over the day. The chart is drawn on a canvas from the run's samples.
+// The debrief that closes a run: a grade, the final score in big type, why it ended, the four stats
+// and a chart of how high the player stood across the day, with the ring's height marked. The chart
+// is painted from run.samples, which the rules module fills every two seconds.
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-export function gradeFor(run) {
-  if (!run.won) {
-    if (run.score >= 900) return 'B';
-    if (run.score >= 450) return 'C';
+export function gradeOf(run) {
+  if (run.won) {
+    if (run.score >= 1500) return 'S';
+    if (run.score >= 1000) return 'A';
+    if (run.score >= 600) return 'B';
     return 'C';
   }
-  if (run.score >= 1500) return 'S';
-  if (run.score >= 1000) return 'A';
-  if (run.score >= 600) return 'B';
-  return 'C';
+  return run.score >= 900 ? 'B' : 'C';
 }
 
-function formatTime(seconds) {
+function minutes(seconds) {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function drawChart(canvas, run) {
+function paintChart(canvas, run) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
-  const left = 78;
-  const right = 34;
-  const top = 34;
-  const bottom = 52;
+  const pad = { left: 78, right: 34, top: 34, bottom: 52 };
+  const spanX = W - pad.left - pad.right;
+  const spanY = H - pad.top - pad.bottom;
+
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = '#fff8e7';
   ctx.fillRect(0, 0, W, H);
 
-  const maxT = Math.max(60, run.elapsed);
-  const maxH = 45;
-  const px = (t) => left + (t / maxT) * (W - left - right);
-  const py = (h) => H - bottom - (h / maxH) * (H - top - bottom);
+  const endTime = Math.max(60, run.elapsed);
+  const topBlocks = 45;
+  const xOf = (t) => pad.left + (t / endTime) * spanX;
+  const yOf = (h) => H - pad.bottom - (h / topBlocks) * spanY;
 
-  // Grid.
   ctx.strokeStyle = '#e3cda6';
   ctx.lineWidth = 2;
-  ctx.font = `600 20px ${FONT}`;
   ctx.fillStyle = '#8a6a4d';
+  ctx.font = `600 20px ${FONT}`;
   ctx.textAlign = 'right';
   for (let h = 0; h <= 40; h += 10) {
     ctx.beginPath();
-    ctx.moveTo(left, py(h));
-    ctx.lineTo(W - right, py(h));
+    ctx.moveTo(pad.left, yOf(h));
+    ctx.lineTo(W - pad.right, yOf(h));
     ctx.stroke();
-    ctx.fillText(`${h}`, left - 12, py(h) + 7);
-  }
-  ctx.textAlign = 'center';
-  for (let m = 0; m <= maxT; m += Math.max(60, Math.ceil(maxT / 300) * 60)) {
-    ctx.beginPath();
-    ctx.moveTo(px(m), top);
-    ctx.lineTo(px(m), H - bottom);
-    ctx.stroke();
-    ctx.fillText(formatTime(m), px(m), H - bottom + 30);
+    ctx.fillText(String(h), pad.left - 12, yOf(h) + 7);
   }
 
-  // The ring's height.
+  const step = Math.max(60, Math.ceil(endTime / 300) * 60);
+  ctx.textAlign = 'center';
+  for (let t = 0; t <= endTime; t += step) {
+    ctx.beginPath();
+    ctx.moveTo(xOf(t), pad.top);
+    ctx.lineTo(xOf(t), H - pad.bottom);
+    ctx.stroke();
+    ctx.fillText(minutes(t), xOf(t), H - pad.bottom + 30);
+  }
+
+  // The ring's line, so the climb has a target to aim at.
   ctx.setLineDash([10, 8]);
   ctx.strokeStyle = '#c98a2a';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(left, py(40));
-  ctx.lineTo(W - right, py(40));
+  ctx.moveTo(pad.left, yOf(40));
+  ctx.lineTo(W - pad.right, yOf(40));
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = '#a5671c';
-  ctx.textAlign = 'left';
   ctx.font = `800 20px ${FONT}`;
-  ctx.fillText('SKY-ANCHOR 40', left + 8, py(40) - 12);
+  ctx.textAlign = 'left';
+  ctx.fillText('SKY-ANCHOR 40', pad.left + 8, yOf(40) - 12);
 
-  // The climb.
   if (run.samples.length > 1) {
-    ctx.beginPath();
-    ctx.moveTo(px(run.samples[0].t), py(run.samples[0].h));
-    for (const point of run.samples) ctx.lineTo(px(point.t), py(point.h));
+    const path = new Path2D();
+    path.moveTo(xOf(run.samples[0].t), yOf(run.samples[0].h));
+    for (const point of run.samples) path.lineTo(xOf(point.t), yOf(point.h));
     ctx.strokeStyle = '#1f8a8a';
     ctx.lineWidth = 6;
     ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.lineTo(px(run.samples[run.samples.length - 1].t), py(0));
-    ctx.lineTo(px(0), py(0));
+    ctx.stroke(path);
+
+    ctx.lineTo(xOf(run.samples[run.samples.length - 1].t), yOf(0));
+    ctx.lineTo(xOf(0), yOf(0));
     ctx.closePath();
     ctx.fillStyle = 'rgba(31, 138, 138, 0.16)';
     ctx.fill();
+
     const last = run.samples[run.samples.length - 1];
     ctx.fillStyle = '#d8451c';
     ctx.beginPath();
-    ctx.arc(px(last.t), py(last.h), 8, 0, Math.PI * 2);
+    ctx.arc(xOf(last.t), yOf(last.h), 8, 0, Math.PI * 2);
     ctx.fill();
   }
 
   ctx.fillStyle = '#8a6a4d';
   ctx.font = `700 20px ${FONT}`;
   ctx.textAlign = 'left';
-  ctx.fillText('blocks high', 14, top + 6);
+  ctx.fillText('blocks high', 14, pad.top + 6);
   ctx.textAlign = 'right';
-  ctx.fillText('time', W - right, H - 14);
+  ctx.fillText('time', W - pad.right, H - 14);
 }
 
 export function createDebriefScreen(root) {
-  const els = {
+  const el = {
     grade: root.querySelector('#gradeValue'),
     outcome: root.querySelector('#outcomeValue'),
     reason: root.querySelector('#reasonValue'),
@@ -115,22 +116,24 @@ export function createDebriefScreen(root) {
     meta: root.querySelector('#debriefMeta'),
     again: root.querySelector('#againBtn'),
   };
-  let onAgain = () => {};
-  els.again.addEventListener('click', () => onAgain());
+  let again = () => {};
+  el.again.addEventListener('click', () => again());
 
   function show(run) {
-    const grade = gradeFor(run);
-    els.grade.textContent = grade;
-    els.grade.classList.toggle('s', grade === 'S');
-    els.outcome.textContent = run.won ? 'Ring reached' : 'Island lost';
-    els.reason.textContent = run.reason;
-    els.score.textContent = String(Math.round(run.score));
-    els.placed.textContent = String(run.placed);
-    els.broken.textContent = String(run.broken);
-    els.tilt.textContent = `${Math.round(run.maxTilt)}°`;
-    els.time.textContent = formatTime(run.elapsed);
-    els.meta.textContent = `Dawn ${run.dawn} · ${run.upgradeCounts.balloon + run.upgradeCounts.anchor + run.upgradeCounts.sun} upgrades taken · best ${run.best}`;
-    drawChart(els.chart, run);
+    const grade = gradeOf(run);
+    el.grade.textContent = grade;
+    el.grade.classList.toggle('s', grade === 'S');
+    el.outcome.textContent = run.won ? 'Ring reached' : 'Island lost';
+    el.reason.textContent = run.reason;
+    el.score.textContent = String(Math.round(run.score));
+    el.placed.textContent = String(run.placed);
+    el.broken.textContent = String(run.broken);
+    el.tilt.textContent = `${Math.round(run.maxTilt)}°`;
+    el.time.textContent = minutes(run.elapsed);
+    const taken = run.upgradeCounts.balloon + run.upgradeCounts.anchor + run.upgradeCounts.sun;
+    const best = run.best?.score ? `best ${run.best.score}${run.best.time ? ` in ${run.best.time}` : ''}` : 'first run recorded';
+    el.meta.textContent = `Dawn ${run.dawn} · ${taken} upgrade${taken === 1 ? '' : 's'} taken · ${best}`;
+    paintChart(el.chart, run);
     root.classList.remove('hidden');
   }
 
@@ -138,5 +141,5 @@ export function createDebriefScreen(root) {
     root.classList.add('hidden');
   }
 
-  return { show, hide, onAgain: (cb) => { onAgain = cb; } };
+  return { show, hide, onAgain: (fn) => { again = fn; } };
 }

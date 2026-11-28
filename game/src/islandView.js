@@ -1,45 +1,50 @@
-// The three.js side of the island: the sunset dome, the cloud sea, the sun, the seven block
-// materials and one merged mesh per block type (rebuilt only when the grid changes), the aimed-cell
-// outline, and the camera rig that rides the leaning island.
+// The three.js half of TILT: the sunset dome, the cloud sea, the sun, the seven block materials and
+// one merged mesh per block type, an aim outline, and the camera rig that leans with the island.
+// Faces that touch another block are never emitted, so the island's inside costs nothing to draw.
 import { AIR, HOTBAR } from './blockWeights.js';
-import { CLOUD_LINE, PLAYER, RING_HEIGHT } from './config.js';
-import { createBlockMaterials, createCloudTexture, createMoteTexture, createSkyTexture, createSunTexture } from './textures.js';
+import { COLOURS, LIFT, PLAYER, RING } from './config.js';
+import { makeBlockMaterials, makeCloudTexture, makeMoteTexture, makeSkyTexture, makeSunTexture } from './textures.js';
 
+// Each face: its normal, and its four corners in counter-clockwise order seen from outside.
 const FACES = [
-  { n: [1, 0, 0], c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
-  { n: [-1, 0, 0], c: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
-  { n: [0, 1, 0], c: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
-  { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
-  { n: [0, 0, 1], c: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
-  { n: [0, 0, -1], c: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+  { n: [1, 0, 0], q: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+  { n: [-1, 0, 0], q: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
+  { n: [0, 1, 0], q: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
+  { n: [0, -1, 0], q: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+  { n: [0, 0, 1], q: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
+  { n: [0, 0, -1], q: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
 ];
-const UVS = [[0, 0], [0, 1], [1, 1], [1, 0]];
+const CORNER_UV = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
-/** One merged geometry holding every block of `id`: six textured quads per block, no draw calls per cube. */
-function buildGeometry(THREE, world, id) {
-  const positions = [];
-  const normals = [];
-  const uvs = [];
-  const indices = [];
-  let v = 0;
-  world.forEach((blockId, x, y, z) => {
-    if (blockId !== id) return;
+/** One merged, textured geometry for every block of one type, with hidden faces dropped. */
+function mergeBlocks(THREE, world, wanted) {
+  const pos = [];
+  const nrm = [];
+  const uv = [];
+  const tri = [];
+  let next = 0;
+
+  world.each((id, x, y, z) => {
+    if (id !== wanted) return;
     for (const face of FACES) {
-      for (let i = 0; i < 4; i += 1) {
-        const corner = face.c[i];
-        positions.push(x + corner[0], y + corner[1], z + corner[2]);
-        normals.push(face.n[0], face.n[1], face.n[2]);
-        uvs.push(UVS[i][0], UVS[i][1]);
+      const [nx, ny, nz] = face.n;
+      if (world.get(x + nx, y + ny, z + nz) !== AIR) continue;
+      for (let corner = 0; corner < 4; corner += 1) {
+        const point = face.q[corner];
+        pos.push(x + point[0], y + point[1], z + point[2]);
+        nrm.push(nx, ny, nz);
+        uv.push(CORNER_UV[corner][0], CORNER_UV[corner][1]);
       }
-      indices.push(v, v + 1, v + 2, v, v + 2, v + 3);
-      v += 4;
+      tri.push(next, next + 1, next + 2, next, next + 2, next + 3);
+      next += 4;
     }
   });
+
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(tri);
   geometry.computeBoundingSphere();
   return geometry;
 }
@@ -48,124 +53,121 @@ export function createIslandView(canvas) {
   const THREE = window.THREE;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xffae74, 90, 330);
+  scene.fog = new THREE.Fog(0xffae74, 95, 340);
 
   const camera = new THREE.PerspectiveCamera(74, 16 / 9, 0.08, 900);
 
-  // Sky dome, cloud sea, sun.
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(520, 32, 16),
-    new THREE.MeshBasicMaterial({ map: createSkyTexture(THREE), side: THREE.BackSide, fog: false, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map: makeSkyTexture(THREE), side: THREE.BackSide, fog: false, depthWrite: false }),
   );
   scene.add(sky);
 
   const clouds = new THREE.Mesh(
     new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshBasicMaterial({ map: createCloudTexture(THREE), fog: true, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map: makeCloudTexture(THREE), fog: true, depthWrite: false }),
   );
   clouds.rotation.x = -Math.PI / 2;
-  clouds.position.y = CLOUD_LINE - 1.5;
+  clouds.position.y = LIFT.cloudLine - 1.5;
   scene.add(clouds);
 
-  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: createSunTexture(THREE), fog: false, depthWrite: false, transparent: true }));
+  const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeSunTexture(THREE), fog: false, depthWrite: false, transparent: true }));
   sunSprite.scale.set(110, 110, 1);
   scene.add(sunSprite);
 
   const hemi = new THREE.HemisphereLight(0xffdcb0, 0x2a6b74, 1.05);
   scene.add(hemi);
   const sunLight = new THREE.DirectionalLight(0xffd9a8, 1.35);
-  sunLight.position.set(-60, 80, 30);
+  sunLight.position.set(-60, 82, 30);
   scene.add(sunLight);
-  const bounce = new THREE.DirectionalLight(0x7fe0d2, 0.35);
-  bounce.position.set(30, -40, -20);
+  const bounce = new THREE.DirectionalLight(0x7fe0d2, 0.32);
+  bounce.position.set(30, -44, -20);
   scene.add(bounce);
 
-  // The island itself: everything in this group leans together.
-  const islandGroup = new THREE.Group();
-  scene.add(islandGroup);
+  // Everything on the island lives in this group, so one rotation leans the entire world.
+  const island = new THREE.Group();
+  scene.add(island);
   const blocksGroup = new THREE.Group();
-  islandGroup.add(blocksGroup);
+  island.add(blocksGroup);
 
-  const materials = createBlockMaterials(THREE);
+  const materials = makeBlockMaterials(THREE);
   const meshes = new Map();
   for (const id of HOTBAR) {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), materials[id]);
-    mesh.frustumCulled = true;
     blocksGroup.add(mesh);
     meshes.set(id, mesh);
   }
-  let dirty = true;
 
-  const highlight = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.005, 1.005, 1.005)),
+  const aimBox = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.008, 1.008, 1.008)),
     new THREE.LineBasicMaterial({ color: 0xfff6e0 }),
   );
-  highlight.visible = false;
-  islandGroup.add(highlight);
+  aimBox.visible = false;
+  island.add(aimBox);
 
-  const moteTexture = createMoteTexture(THREE);
+  const moteTexture = makeMoteTexture(THREE);
+  let worldRef = null;
+  let stale = true;
+
+  function attachWorld(world) {
+    worldRef = world;
+    stale = true;
+  }
 
   function markDirty() {
-    dirty = true;
+    stale = true;
   }
 
   function rebuild() {
     for (const [id, mesh] of meshes) {
       mesh.geometry.dispose();
-      mesh.geometry = buildGeometry(THREE, worldRef, id);
+      mesh.geometry = mergeBlocks(THREE, worldRef, id);
     }
-    dirty = false;
+    stale = false;
   }
 
-  let worldRef = null;
-  function attachWorld(world) {
-    worldRef = world;
-    markDirty();
-  }
-
-  /** Outline the cell the crosshair is on (island-local grid coordinates). */
   function setHighlight(cell) {
     if (!cell) {
-      highlight.visible = false;
+      aimBox.visible = false;
       return;
     }
-    highlight.visible = true;
-    highlight.position.set(cell.x + 0.5, cell.y + 0.5, cell.z + 0.5);
+    aimBox.visible = true;
+    aimBox.position.set(cell.x + 0.5, cell.y + 0.5, cell.z + 0.5);
   }
 
-  const lookQuat = new THREE.Quaternion();
-  const tiltQuat = new THREE.Quaternion();
+  const look = new THREE.Quaternion();
+  const tilt = new THREE.Quaternion();
   const axis = new THREE.Vector3();
-  const tilted = new THREE.Vector3();
-  const sp = new THREE.Vector3();
+  const point = new THREE.Vector3();
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  /** Lean the island about its middle, downhill toward (dirX, dirZ). */
+  /** Lean the island about its middle so the (dirX, 0, dirZ) side goes down. */
   function applyTilt(angleDeg, dirX, dirZ, altitude) {
-    const rad = (angleDeg * Math.PI) / 180;
-    // Rotating about (dirZ, 0, -dirX) sends the (dirX, 0, dirZ) side downward.
-    axis.set(dirZ, 0, -dirX).normalize();
-    if (!Number.isFinite(axis.x) || axis.lengthSq() < 0.5) axis.set(0, 0, 1);
-    tiltQuat.setFromAxisAngle(axis, rad);
-    islandGroup.quaternion.copy(tiltQuat);
-    islandGroup.position.y = altitude;
+    axis.set(dirZ, 0, -dirX);
+    if (axis.lengthSq() < 1e-4) axis.set(0, 0, 1);
+    axis.normalize();
+    tilt.setFromAxisAngle(axis, (angleDeg * Math.PI) / 180);
+    island.quaternion.copy(tilt);
+    island.position.y = altitude;
   }
 
-  /** Place the eye at local (x, y, z) and point it with yaw/pitch, both in the island's frame. */
+  /** Put the eye at an island-local point, aimed with yaw/pitch in the island's own frame. */
   function placeCamera(x, y, z, yaw, pitch) {
-    sp.set(x, y, z);
-    islandGroup.localToWorld(sp);
-    camera.position.copy(sp);
-    lookQuat.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
-    camera.quaternion.copy(islandGroup.quaternion).multiply(lookQuat);
+    point.set(x, y, z);
+    island.localToWorld(point);
+    camera.position.copy(point);
+    euler.set(pitch, yaw, 0);
+    look.setFromEuler(euler);
+    camera.quaternion.copy(island.quaternion).multiply(look);
   }
 
-  /** A world-space point (for the ring's target check) from an island-local point. */
+  /** An island-local point in world space (the ring check needs it). */
   function toWorld(x, y, z) {
-    tilted.set(x, y, z);
-    return islandGroup.localToWorld(tilted);
+    point.set(x, y, z);
+    return island.localToWorld(point);
   }
 
   function resize(width, height) {
@@ -175,32 +177,17 @@ export function createIslandView(canvas) {
   }
 
   function render() {
-    if (dirty && worldRef) rebuild();
+    if (stale && worldRef) rebuild();
     renderer.render(scene, camera);
   }
 
   return {
-    THREE,
-    renderer,
-    scene,
-    camera,
-    islandGroup,
-    blocksGroup,
-    materials,
-    moteTexture,
-    sunSprite,
-    sunLight,
-    hemi,
-    attachWorld,
-    markDirty,
-    setHighlight,
-    applyTilt,
-    placeCamera,
-    toWorld,
-    resize,
-    render,
-    ringHeight: RING_HEIGHT,
+    THREE, renderer, scene, camera,
+    islandGroup: island, blocksGroup, materials, moteTexture,
+    sunSprite, sunLight, hemi,
+    attachWorld, markDirty, setHighlight, applyTilt, placeCamera, toWorld, resize, render,
+    ringHeight: RING,
     eyeHeight: PLAYER.eye,
-    isSolid: (id) => id !== AIR,
+    skyColourOf: COLOURS.skyGlow,
   };
 }

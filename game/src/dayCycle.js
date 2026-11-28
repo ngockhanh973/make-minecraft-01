@@ -1,15 +1,17 @@
-// The sun and the clock. One day lasts eight minutes: the sun climbs out of the cloud sea at the
-// start, crosses the warm sky, and setting ends the run. Upgrades can buy more daylight.
-import { DAY_SECONDS } from './config.js';
+// The sun and the clock. A day is eight minutes long: the sun rises out of the cloud sea with the
+// first build, crosses the warm sky, and when it sets the run is over. A daybreak upgrade can buy
+// more daylight. The phase names drive the HUD's day tag.
+import { DAY } from './config.js';
 
-const SKY_DAY = 0xffae74;
-const SKY_DUSK = 0xa8494a;
+const FOG_DAY = 0xffae74;
+const FOG_DUSK = 0xa8494a;
 
 export function createDayCycle(view) {
-  const state = { time: 0, duration: DAY_SECONDS, progress: 0, phase: 'sunrise', bonus: 0 };
-  const lightPos = view.sunLight.position;
+  const state = { time: 0, duration: DAY.length, progress: 0, phase: 'sunrise', bought: 0 };
+  const lightAt = view.sunLight.position;
+  const duskTint = new view.THREE.Color(FOG_DUSK);
 
-  function phaseFor(progress) {
+  function phaseAt(progress) {
     if (progress < 0.14) return 'sunrise';
     if (progress < 0.4) return 'morning';
     if (progress < 0.62) return 'noon';
@@ -18,25 +20,21 @@ export function createDayCycle(view) {
   }
 
   function apply() {
-    const p = Math.min(1, state.time / state.duration);
-    state.progress = p;
-    state.phase = phaseFor(p);
-    const arc = p * Math.PI;
+    const progress = Math.min(1, state.time / state.duration);
+    state.progress = progress;
+    state.phase = phaseAt(progress);
+
+    const arc = progress * Math.PI;
     const x = -Math.cos(arc) * 330;
     const y = 10 + Math.sin(arc) * 250;
     const z = -250;
     view.sunSprite.position.set(x, y, z);
-    lightPos.set(x * 0.35, Math.max(22, y * 0.5), z * 0.35);
-    if (p > 0.82) {
-      const dusk = (p - 0.82) / 0.18;
-      view.sunSprite.material.color.setRGB(1, 1 - dusk * 0.35, 1 - dusk * 0.55);
-      view.hemi.intensity = 1.05 - dusk * 0.45;
-      view.scene.fog.color.setHex(SKY_DAY).lerp(new view.THREE.Color(SKY_DUSK), dusk);
-    } else {
-      view.sunSprite.material.color.setRGB(1, 1, 1);
-      view.hemi.intensity = 1.05;
-      view.scene.fog.color.setHex(SKY_DAY);
-    }
+    lightAt.set(x * 0.35, Math.max(22, y * 0.5), z * 0.35);
+
+    const dusk = progress > 0.82 ? (progress - 0.82) / 0.18 : 0;
+    view.sunSprite.material.color.setRGB(1, 1 - dusk * 0.35, 1 - dusk * 0.55);
+    view.hemi.intensity = 1.05 - dusk * 0.45;
+    view.scene.fog.color.setHex(FOG_DAY).lerp(duskTint, dusk);
   }
 
   function update(dt) {
@@ -47,7 +45,8 @@ export function createDayCycle(view) {
 
   function addTime(seconds) {
     state.duration += seconds;
-    state.bonus += seconds;
+    state.bought += seconds;
+    apply();
   }
 
   function remaining() {
@@ -56,8 +55,8 @@ export function createDayCycle(view) {
 
   function reset() {
     state.time = 0;
-    state.duration = DAY_SECONDS;
-    state.bonus = 0;
+    state.duration = DAY.length;
+    state.bought = 0;
     apply();
   }
 

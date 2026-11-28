@@ -1,117 +1,115 @@
-// The builder's body, in island-local blocks: a narrow box that walks on the voxel grid, steps up
-// ledges, jumps and falls. Its feet sit at body.y, so standing on the turf's top (block y = 0) means
-// body.y = 1. Local gravity pulls straight down the island's own axis, so a leaning island really is
-// a slope you walk on.
+// The builder's body in island-local blocks: an upright box that walks the grid, steps up a single
+// ledge, jumps and falls. Gravity pulls straight down the island's own axis, which is exactly why a
+// leaning island becomes a slope you have to walk on. Feet sit at body.y.
 import { AIR } from './blockWeights.js';
 import { PLAYER } from './config.js';
 
+const SKIN = 1e-6;
+
 export function createPlayerBody(world) {
-  const body = { x: 0.5, y: 1, z: 0.5, vx: 0, vy: 0, vz: 0, onGround: true };
+  const body = { x: 0.5, y: 1.001, z: 0.5, vx: 0, vy: 0, vz: 0, grounded: true };
   const state = { fell: false };
 
   function spawn() {
     body.x = 0.5;
-    body.z = 0.5;
     body.y = 1.001;
+    body.z = 0.5;
     body.vx = 0;
     body.vy = 0;
     body.vz = 0;
-    body.onGround = true;
+    body.grounded = true;
     state.fell = false;
   }
 
-  /** Whether the box at (x, y, z) would overlap a solid block. */
-  function collides(x, y, z) {
-    const x0 = Math.floor(x - PLAYER.half);
-    const x1 = Math.floor(x + PLAYER.half - 1e-6);
-    const z0 = Math.floor(z - PLAYER.half);
-    const z1 = Math.floor(z + PLAYER.half - 1e-6);
+  const half = PLAYER.width / 2;
+
+  /** Does the box at (x,y,z) overlap any solid cell? */
+  function blocked(x, y, z) {
+    const x0 = Math.floor(x - half);
+    const x1 = Math.floor(x + half - SKIN);
+    const z0 = Math.floor(z - half);
+    const z1 = Math.floor(z + half - SKIN);
     const y0 = Math.floor(y + 0.001);
-    const y1 = Math.floor(y + PLAYER.height - 1e-6);
-    for (let by = y0; by <= y1; by += 1) {
-      for (let bz = z0; bz <= z1; bz += 1) {
-        for (let bx = x0; bx <= x1; bx += 1) {
-          if (world.get(bx, by, bz) !== AIR) return true;
+    const y1 = Math.floor(y + PLAYER.tall - SKIN);
+    for (let cy = y0; cy <= y1; cy += 1) {
+      for (let cz = z0; cz <= z1; cz += 1) {
+        for (let cx = x0; cx <= x1; cx += 1) {
+          if (world.get(cx, cy, cz) !== AIR) return true;
         }
       }
     }
     return false;
   }
 
-  /** Whether a cell sits inside the player's box (no placing a block on yourself). */
+  /** Would this cell be inside the player? (Blocks may not be placed into your own body.) */
   function occupies(cx, cy, cz) {
     return (
-      cx + 1 > body.x - PLAYER.half &&
-      cx < body.x + PLAYER.half &&
-      cz + 1 > body.z - PLAYER.half &&
-      cz < body.z + PLAYER.half &&
+      cx + 1 > body.x - half &&
+      cx < body.x + half &&
+      cz + 1 > body.z - half &&
+      cz < body.z + half &&
       cy + 1 > body.y &&
-      cy < body.y + PLAYER.height
+      cy < body.y + PLAYER.tall
     );
   }
 
-  function moveAxis(dx, dz) {
-    if (dx !== 0) {
-      const nx = body.x + dx;
-      if (!collides(nx, body.y, body.z)) body.x = nx;
-      else if (body.onGround) {
-        for (const lift of [PLAYER.stepUp, PLAYER.stepUp * 0.5]) {
-          if (!collides(nx, body.y + lift, body.z) && !collides(body.x, body.y + lift, body.z)) {
-            body.x = nx;
-            body.y += lift;
-            break;
-          }
-        }
+  function tryStep(nextX, nextZ, axis) {
+    const lifted = [PLAYER.step, PLAYER.step * 0.5];
+    for (const lift of lifted) {
+      const y = body.y + lift;
+      const clearAtNext = axis === 'x' ? !blocked(nextX, y, body.z) : !blocked(body.x, y, nextZ);
+      if (clearAtNext && !blocked(body.x, y, body.z)) {
+        if (axis === 'x') body.x = nextX;
+        else body.z = nextZ;
+        body.y = y;
+        return true;
       }
     }
-    if (dz !== 0) {
-      const nz = body.z + dz;
-      if (!collides(body.x, body.y, nz)) body.z = nz;
-      else if (body.onGround) {
-        for (const lift of [PLAYER.stepUp, PLAYER.stepUp * 0.5]) {
-          if (!collides(body.x, body.y + lift, nz) && !collides(body.x, body.y + lift, body.z)) {
-            body.z = nz;
-            body.y += lift;
-            break;
-          }
-        }
-      }
-    }
+    return false;
   }
 
-  /** One physics step. `wish` is a local-space direction, `jump` and `sprint` are held keys. */
-  function update(dt, wish, jump, sprint) {
-    const speed = sprint ? PLAYER.sprint : PLAYER.speed;
+  function slideHorizontal(dt) {
+    const nextX = body.x + body.vx * dt;
+    if (!blocked(nextX, body.y, body.z)) body.x = nextX;
+    else if (body.grounded) tryStep(nextX, body.z, 'x');
+
+    const nextZ = body.z + body.vz * dt;
+    if (!blocked(body.x, body.y, nextZ)) body.z = nextZ;
+    else if (body.grounded) tryStep(body.x, nextZ, 'z');
+  }
+
+  function step(dt, wish, jump, sprint) {
+    const speed = sprint ? PLAYER.run : PLAYER.walk;
     body.vx = wish.x * speed;
     body.vz = wish.z * speed;
-    if (jump && body.onGround) {
+
+    if (jump && body.grounded) {
       body.vy = PLAYER.jump;
-      body.onGround = false;
+      body.grounded = false;
     }
-    body.vy -= PLAYER.gravity * dt;
-    if (body.vy < -34) body.vy = -34;
+    body.vy = Math.max(-34, body.vy - PLAYER.gravity * dt);
 
-    moveAxis(body.vx * dt, body.vz * dt);
+    slideHorizontal(dt);
 
-    const ny = body.y + body.vy * dt;
-    body.onGround = false;
-    if (!collides(body.x, ny, body.z)) body.y = ny;
-    else if (body.vy <= 0) {
-      body.y = Math.floor(ny) + 1;
+    const nextY = body.y + body.vy * dt;
+    body.grounded = false;
+    if (!blocked(body.x, nextY, body.z)) {
+      body.y = nextY;
+    } else if (body.vy <= 0) {
+      body.y = Math.floor(nextY) + 1;
       body.vy = 0;
-      body.onGround = true;
-      // If the snap still overlaps (a ledge edge), nudge clear upward.
-      let guard = 0;
-      while (collides(body.x, body.y, body.z) && guard < 40) {
+      body.grounded = true;
+      let lift = 0;
+      while (blocked(body.x, body.y, body.z) && lift < 40) {
         body.y += 0.1;
-        guard += 1;
+        lift += 1;
       }
     } else {
-      body.y = Math.ceil(ny + PLAYER.height) - PLAYER.height - 0.01;
+      body.y = Math.ceil(nextY + PLAYER.tall) - PLAYER.tall - 0.01;
       body.vy = 0;
     }
 
-    // Walked off the island: the island's lift catches you and sets you back on its middle.
+    // Walked off the rim: the island's lift catches you and puts you back on its middle.
     state.fell = false;
     if (body.y < -18) {
       state.fell = true;
@@ -120,5 +118,5 @@ export function createPlayerBody(world) {
     return body;
   }
 
-  return { body, state, spawn, update, collides, occupies };
+  return { body, state, spawn, step, blocked, occupies };
 }

@@ -1,5 +1,6 @@
 [
-  { "name": "1-start.jpg", "query": "?shot=start&seed=7" },
-  { "name": "2-play.jpg", "query": "?shot=play&seed=7" },
-  { "name": "3-end.jpg", "query": "?shot=end&seed=7" }
+  { "name": "1-play.jpg", "query": "?shot=play&seed=7", "scene": "A leaning island at 18°, tower leaning, a Dune caught mid-slide with dust, tilt meter and banners on the HUD" },
+  { "name": "2-title.jpg", "query": "?shot=title&seed=7", "scene": "Title card: TILT, the four counted numbers (7 blocks, 3 ways to lose, 1 island, 40 to the ring)" },
+  { "name": "3-upgrade.jpg", "query": "?shot=upgrade&seed=7", "scene": "Daybreak: three upgrade cards with exact numbers, cost and a 2/2 set bonus on the balloon card" },
+  { "name": "4-debrief.jpg", "query": "?shot=end&seed=7", "scene": "Debrief: grade A, final score 1180, stats and the height-over-time chart with the ring line at 40" }
 ]

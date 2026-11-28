@@ -1,78 +1,133 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one starts a fresh world from the seed
-// and plays the real rules forward: the digger walks, digs a shaft down toward the nearest gems and
-// builds a few blocks (the sand falls, as the twist says), so the same seed always gives the same frame.
-import { GEM, LAVA, STEP } from './config.js';
-import { MODE_PLAY, MODE_TITLE } from './game.js';
+// The four stills behind ?shot=play|title|upgrade|end. Each one resets the real island and then builds
+// a scene by hand through the game's own modules, so the same query always paints the same frame:
+// a leaning build with a Dune mid-skid, the title card, the daybreak cards and a debrief.
+import { ANCHOR, BALLOON, CRYSTAL, DUNE, EMBER, SLATE, TURF } from './blockWeights.js';
+import { MODE } from './game.js';
 
-/** Hold the controls for `seconds` of play. */
-function play(game, seconds, controls) {
-  for (let t = 0; t < seconds; t += STEP) game.step(STEP, { move: 0, jump: false, slot: -1, dig: false, place: false, mouse: { x: 0, y: 0 }, ...controls });
+function aimCamera(camera, from, at) {
+  camera.position.set(from[0], from[1], from[2]);
+  camera.lookAt(at[0], at[1], at[2]);
 }
 
-/** Dig straight down under the digger (both columns its body stands on) `depth` tiles, a tile at a time, falling as it goes. */
-function digDown(game, depth) {
-  for (let i = 0; i < depth; i += 1) {
-    const b = game.player.body;
-    const y = Math.floor(b.y + 1.75);
-    game.digAt(Math.floor(b.x), y);
-    game.digAt(Math.floor(b.x + 0.74), y);
-    play(game, 0.3, {});
-  }
+function clearScreens(game) {
+  game.screens.title.hide();
+  game.screens.upgrade.hide();
+  game.screens.debrief.hide();
+  game.screens.pause.classList.add('hidden');
 }
 
-/** Dig the cells beside the digger, `steps` columns toward `side` (-1 or 1), walking into the gap. */
-function tunnel(game, side, steps) {
-  for (let i = 0; i < steps; i += 1) {
-    const b = game.player.body;
-    const x = Math.floor(b.x + 0.35) + side;
-    const y = Math.floor(b.y + 1.2);
-    game.digAt(x, y);
-    game.digAt(x, y - 1);
-    play(game, 0.1, { move: side });
-  }
-}
-
-/**
- * Set `game` to the named scene (start, play or end; any other name is start), returning the best time
- * the screen shows.
- */
-export function stageShot(name, game) {
+function playScene(game) {
+  const { world, balance, view, slider, run } = game;
   game.reset();
-  if (name !== 'play' && name !== 'end') {
-    game.run.mode = MODE_TITLE;
-    return 0;
+  run.mode = MODE.build;
+  clearScreens(game);
+  document.getElementById('hud').classList.remove('hidden');
+  run.slot = 3;
+
+  // The tower: slate to the top, one anchor in it for mass, a balloon to fight it, crystals up high.
+  for (let y = 1; y <= 13; y += 1) world.set(0, y, 0, y >= 11 ? CRYSTAL : SLATE);
+  world.set(0, 3, 0, ANCHOR);
+  world.set(0, 7, 0, BALLOON);
+
+  // A heavy slate-and-dune pier eastward, which is what makes the whole island lean that way.
+  for (let x = 3; x <= 8; x += 1) {
+    for (let z = -2; z <= 2; z += 1) {
+      world.set(x, 1, z, (x + z) % 3 === 0 ? DUNE : SLATE);
+    }
   }
-  game.run.mode = MODE_PLAY;
-  play(game, 0.5, {});
-  // Walk to the column above the shallowest gem and dig down to its row, then tunnel to it.
-  const b = game.player.body;
-  const gems = game.world.state.gems.slice().sort((p, q) => p[1] - q[1] || Math.abs(p[0] - b.x) - Math.abs(q[0] - b.x));
-  const [gx, gy] = gems[0];
-  const side = gx > b.x ? 1 : -1;
-  for (let i = 0; i < 400 && Math.floor(game.player.body.x + 0.35) !== gx - side * 3; i += 1) play(game, 0.05, { move: side, jump: true });
-  play(game, 0.6, {});
-  digDown(game, Math.max(0, gy - Math.floor(game.player.body.y + 1.7) + 1));
-  tunnel(game, side, 4);
-  if (game.world.get(gx, gy) === GEM) game.digAt(gx, gy);
-  // Build a short stair back up: dirt, then sand on it, which holds; sand placed over the gap would drop.
-  game.run.slot = 0;
-  const px = Math.floor(game.player.body.x + 0.35) - side;
-  const py = Math.floor(game.player.body.y);
-  game.placeAt(px, py);
-  game.run.slot = 1;
-  game.placeAt(px, py - 1);
-  play(game, 1.2, {});
-  game.run.time += 71;
-  game.run.message = `Gem ${game.run.gems} of 6`;
-  if (name === 'end') {
-    // Head for the nearest lava pool and dig down into it, as a greedy digger does: the run ends in the lava.
-    let lavaX = -1;
-    for (let x = 0; x < game.world.width; x += 1) if (game.world.get(x, game.world.height - 3) === LAVA && (lavaX < 0 || Math.abs(x - game.player.body.x) < Math.abs(lavaX - game.player.body.x))) lavaX = x;
-    const way = lavaX > game.player.body.x ? 1 : -1;
-    for (let i = 0; i < 60 && (lavaX + 0.5 - (game.player.body.x + 0.375)) * way > 0.5; i += 1) tunnel(game, way, 1);
-    for (let i = 0; i < 60 && game.run.mode === MODE_PLAY; i += 1) digDown(game, 1);
-    game.run.time += 40;
-  }
-  return 0;
+  // A tower top that leans with the island rather than standing plumb.
+  world.set(1, 14, 0, CRYSTAL);
+  world.set(2, 15, 0, EMBER);
+  for (const [x, z] of [[4, 3], [6, -3], [-4, 4]]) world.set(x, 1, z, TURF);
+
+  view.markDirty();
+  balance.recompute(0, 0);
+  balance.state.angle = balance.state.target * 0.92;
+  balance.state.peak = 18;
+  view.applyTilt(balance.state.angle, balance.state.dirX, balance.state.dirZ, 0);
+
+  // One Dune caught halfway over the east rim, dust trailing behind it.
+  slider.stageSlide(DUNE, { x: 8, y: 1, z: 1 }, { x: 9, y: 1, z: 1 }, 0.55);
+
+  run.score = 742;
+  run.placed = 63;
+  run.broken = 21;
+  run.maxTilt = 18;
+  run.height = 15;
+  run.maxHeight = 15;
+  run.tilt = balance.state.angle;
+  run.tiltDirX = balance.state.dirX;
+  run.tiltDirZ = balance.state.dirZ;
+  run.remaining = game.day.remaining();
+  run.phase = game.day.state.phase;
+  run.progress = game.day.state.progress;
+  game.day.state.time = 168;
+  game.day.apply();
+  game.banners.ambient('STEADY', 'soft');
+  game.banners.event('SLIDING!', 'hot', 8);
+  game.banners.event('BALANCED! +50', 'good', 8);
+  game.hud.update(run);
+
+  aimCamera(view.camera, [-16, 9.5, 19], [2.5, 8.5, 0]);
 }
 
+function titleScene(game) {
+  game.reset();
+  game.run.mode = MODE.title;
+  clearScreens(game);
+  document.getElementById('hud').classList.add('hidden');
+  game.screens.title.show(game.run.best);
+  aimCamera(game.view.camera, [18, 9, 20], [0, 3.5, 0]);
+}
+
+function upgradeScene(game) {
+  const { view, run } = game;
+  game.reset();
+  clearScreens(game);
+  document.getElementById('hud').classList.add('hidden');
+  run.score = 640;
+  run.upgradeCounts = { balloon: 1, anchor: 0, sun: 0 };
+  run.mode = MODE.pick;
+  game.screens.upgrade.show({ dawn: 2, score: 640, counts: run.upgradeCounts, side: 1 });
+  aimCamera(view.camera, [-14, 11, 22], [0, 5, 0]);
+}
+
+function debriefScene(game) {
+  const { run, view } = game;
+  game.reset();
+  clearScreens(game);
+  document.getElementById('hud').classList.add('hidden');
+  Object.assign(run, {
+    won: true,
+    mode: MODE.won,
+    reason: 'You climbed to the sky-anchor and touched the ring.',
+    score: 1180,
+    placed: 96,
+    broken: 41,
+    maxTilt: 22,
+    elapsed: 318,
+    dawn: 2,
+    upgradeCounts: { balloon: 1, anchor: 1, sun: 0 },
+    samples: [],
+  });
+
+  // A plausible climb for the chart: steady progress, a pause on the second day, the ring at the end.
+  let height = 1;
+  for (let t = 0; t <= 312; t += 8) {
+    const push = t < 250 ? 1.2 : 0.2;
+    height = Math.min(40, Math.max(1, height + push + Math.sin(t * 0.1) * 0.6));
+    run.samples.push({ t, h: height });
+  }
+  run.samples.push({ t: 318, h: 40 });
+
+  game.screens.debrief.show(run);
+  aimCamera(view.camera, [16, 12, 22], [0, 8, 0]);
+}
+
+/** Stage a named still; an unknown name falls back to the title. */
+export function stageShot(name, game) {
+  if (name === 'play') playScene(game);
+  else if (name === 'upgrade') upgradeScene(game);
+  else if (name === 'end') debriefScene(game);
+  else titleScene(game);
+}

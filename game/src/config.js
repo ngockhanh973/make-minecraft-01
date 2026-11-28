@@ -1,73 +1,72 @@
-// Every tuning number of TILT in one place: the island's size, how hard weight tips it, the day's
-// length, the ring's height and what each act is worth. Units are blocks, seconds and degrees,
-// except the balance moment, which is a block's weight times its distance from the island's middle.
+// TILT's tuning desk. Every number that shapes the island, the lean, the day and the points lives
+// here so the feel of the game can be read in one screen. Units: blocks, degrees, seconds, score.
 
-/** Fixed simulation step, in seconds. */
+/** Simulation step, seconds. The loop feeds the game in this size and nothing smaller. */
 export const STEP = 1 / 60;
 
-/** The floating island's top radius, in blocks (its rim wobbles either side of this). */
-export const ISLAND_RADIUS = 9;
-/** How deep the island's crust goes below its top layer. */
-export const ISLAND_DEPTH = 3;
-/** The height of the sky-anchor ring above the island's top face, in blocks. */
-export const RING_HEIGHT = 40;
-/** Where the island starts to give out and drop toward the cloud sea. */
-export const CLOUD_LINE = -10;
+/** The disc of blocks the whole game happens on. */
+export const ISLAND = {
+  radius: 9,       // top radius in blocks; the rim wanders a little either side of it
+  crust: 3,        // slate layers under the turf top
+  reach: 12,       // how far out generation bothers to look
+};
 
-/** Degrees of lean per block-weight-offset unit. */
-export const TILT_PER_MOMENT = 0.085;
-/** The island capsizes at this lean. */
-export const TILT_LIMIT = 40;
-/** Lean at which the HUD starts flashing TILT WARNING. */
-export const TILT_WARN = 30;
-/** Lean past which loose blocks slide downhill. */
-export const SLIDE_TILT = 25;
-/** How fast the island's lean settles toward the weight it carries (per second). */
-export const TILT_EASE = 2.2;
-/** Horizontal weight the island's lift comfortably holds before it begins to sink. */
-export const LIFT_CAPACITY = 460;
-/** Blocks of altitude lost per unit of weight over the lift capacity. */
-export const SINK_PER_WEIGHT = 0.055;
+/** How weight becomes lean, and the lean that ends the run. */
+export const TILT = {
+  perMoment: 0.085,  // degrees of lean per unit of weight-offset
+  limit: 40,         // capsized
+  warn: 30,          // HUD starts shouting
+  slip: 25,          // loose blocks let go
+  settle: 2.4,       // how fast the island eases toward the lean its load asks for
+  ceiling: 54,       // the needle cannot go past this, so the dial stays readable
+};
 
-/** One day is eight minutes; the sun sets when the clock runs out. */
-export const DAY_SECONDS = 480;
-/** The second dawn (and second upgrade pick) arrives here. */
-export const SECOND_DAWN = 240;
+/** The lift under the island: how much weight it carries before it drops toward the clouds. */
+export const LIFT = {
+  capacity: 470,
+  sinkPerWeight: 0.06,
+  cloudLine: -10,
+};
 
+/** One day of daylight, and when the second dawn (and second upgrade) arrives. */
+export const DAY = {
+  length: 480,
+  secondDawn: 240,
+};
+
+/** The ring hangs this many blocks above the island's top face. Touching it wins. */
+export const RING = 40;
+
+/** Body numbers for the first-person builder. */
 export const PLAYER = {
-  half: 0.3,
-  height: 1.7,
-  eye: 1.58,
-  speed: 5.2,
-  sprint: 8.2,
+  width: 0.62,
+  tall: 1.72,
+  eye: 1.56,
+  walk: 5.2,
+  run: 8.2,
   jump: 8.4,
   gravity: 26,
   reach: 6,
-  stepUp: 0.62,
-  weight: 1.4,
+  step: 0.62,
+  mass: 1.4,
 };
 
-export const SCORE = {
+/** What an act is worth. Costs are subtracted by the daybreak cards. */
+export const POINTS = {
   place: 10,
-  break: 0,
   balanced: 50,
-  crystalHigh: 25,
-  crystalHighY: 10,
-  slide: -5,
+  crystalHigh: 30,
+  crystalFrom: 10,
+  slide: 5,
   ring: 250,
 };
 
-/** Warm sunset palette, shared by the sky, the clouds and the UI. */
-export const PALETTE = {
-  skyTop: '#c8452c',
-  skyMid: '#ff8a4a',
-  skyLow: '#ffc27a',
-  cloudSea: '#1f8a8a',
-  cloudFoam: '#bfe8e0',
-  sun: '#fff1b8',
-  cream: '#fdf1d6',
-  rim: '#b98a5a',
+/** Warm sunset palette used by the sky, the island and the UI. */
+export const COLOURS = {
+  skyTop: 0x8f2f3f,
+  skyGlow: 0xf2713c,
+  skyLow: 0xffe2ad,
+  cloud: 0x1f8a8a,
+  cloudFoam: 0xbfe8e0,
+  sun: 0xfff1b8,
 };
-
-/** The dawn upgrade families, in the order the cards are dealt. */
-export const UPGRADE_FAMILIES = ['balloon', 'anchor', 'sun'];

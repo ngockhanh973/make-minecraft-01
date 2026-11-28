@@ -1,90 +1,85 @@
-// The twist's maths. Every block has weight; the island reads the weight on each side of its middle
-// as a moment, leans toward the heavy side, and settles toward that lean every frame. Balloons fight
-// the weight, anchors hold it, and the whole island rides lower in the sky as its load grows.
+// The maths behind the twist. Each block is weight at a position; sum weight times offset and you
+// have the island's moment, which it leans toward. Balloons are negative weight pushing a side back
+// up, anchor chains shave degrees off the lean, and every kilo beyond the lift's capacity lets the
+// island ride a little lower in the sky.
 import { BLOCKS } from './blockWeights.js';
-import {
-  CLOUD_LINE,
-  LIFT_CAPACITY,
-  PLAYER,
-  SINK_PER_WEIGHT,
-  TILT_EASE,
-  TILT_LIMIT,
-  TILT_PER_MOMENT,
-} from './config.js';
-
-const MAX_MOMENT_DEG = TILT_LIMIT + 14;
+import { LIFT, PLAYER, TILT } from './config.js';
 
 export function createBalance(world) {
   const state = {
-    angle: 0,
-    target: 0,
-    dirX: 1,
+    angle: 0,        // degrees of lean, signed, positive = east/downhill +x
+    target: 0,       // the lean the current load asks for
+    dirX: 1,         // unit direction of the downhill side
     dirZ: 0,
     momentX: 0,
     momentZ: 0,
     magnitude: 0,
-    load: 0,
-    baseline: 0,
-    altitude: 0,
-    maxTilt: 0,
-    chain: 0,
-    balloonStacks: 0,
-    balloonSide: 1,
-    sinkAllowance: 26,
-    sinking: false,
+    load: 0,         // total signed weight on the island
+    rest: 0,         // the load it floats with, measured once after generation
+    altitude: 0,     // how far it has dropped toward the clouds
+    chain: 0,        // degrees of lean held by anchor chains
+    balloons: 0,
+    liftSide: 1,     // which side the balloons are tied to, as a sign on x
+    peak: 0,
   };
 
-  /** The island's moment and load with the player standing at local (px, pz). */
-  function recompute(px = 0, pz = 0, py = 1) {
-    const sideFactor = Math.max(0.1, 1 - 0.3 * state.balloonStacks);
+  /** Re-read the whole island. `px, pz` is where the builder stands, because they weigh too. */
+  function recompute(px = 0, pz = 0) {
+    const hang = state.balloons > 0 ? Math.max(0.1, 1 - 0.3 * state.balloons) : 1;
     let mx = 0;
     let mz = 0;
     let load = 0;
-    world.forEach((id, x, y, z) => {
-      let weight = BLOCKS[id].weight;
-      // A balloon cluster lifts the side it was hung on: that side's weight leans 30% less.
-      if (state.balloonStacks > 0 && weight > 0 && x * state.balloonSide > 0) weight *= sideFactor;
-      mx += weight * (x + 0.5);
-      mz += weight * (z + 0.5);
-      load += BLOCKS[id].weight < 0 ? BLOCKS[id].weight : weight;
+
+    world.each((id, x, y, z) => {
+      const block = BLOCKS[id];
+      if (!block) return;
+      let w = block.weight;
+      // A balloon cluster eases the weight on the side it is tied to, but never turns it negative.
+      if (hang < 1 && w > 0 && x * state.liftSide > 0) w *= hang;
+      mx += w * (x + 0.5);
+      mz += w * (z + 0.5);
+      load += w;
     });
-    let pw = PLAYER.weight;
-    if (state.balloonStacks > 0 && px * state.balloonSide > 0) pw *= sideFactor;
-    mx += pw * px;
-    mz += pw * pz;
-    load += pw;
+
+    let me = PLAYER.mass;
+    if (hang < 1 && px * state.liftSide > 0) me *= hang;
+    mx += me * px;
+    mz += me * pz;
+    load += me;
 
     state.momentX = mx;
     state.momentZ = mz;
     state.magnitude = Math.hypot(mx, mz);
     state.load = load;
-    if (state.baseline === 0) {
-      // The first reading is the island's own weight: what it floats with, nothing more.
-      state.baseline = load;
-      state.baseline = Math.max(state.baseline, 1);
-    }
+    if (state.rest === 0) state.rest = Math.max(1, load);
     if (state.magnitude > 0.001) {
       state.dirX = mx / state.magnitude;
       state.dirZ = mz / state.magnitude;
     }
-    const momentDeg = state.magnitude * TILT_PER_MOMENT - state.chain;
-    state.target = Math.max(-MAX_MOMENT_DEG, Math.min(MAX_MOMENT_DEG, momentDeg));
-    const over = Math.max(0, load - state.baseline - state.sinkAllowance);
-    const targetAltitude = -over * SINK_PER_WEIGHT;
-    state.altitude += (targetAltitude - state.altitude) * 0.06;
-    state.sinking = state.altitude <= CLOUD_LINE + 4;
+
+    const wanted = state.magnitude * TILT.perMoment - state.chain;
+    state.target = Math.max(-TILT.ceiling, Math.min(TILT.ceiling, wanted));
+
+    const excess = Math.max(0, load - state.rest - LIFT.capacity * 0.06 * 100);
+    const sinkTo = -excess * LIFT.sinkPerWeight;
+    state.altitude += (sinkTo - state.altitude) * 0.06;
     return state;
   }
 
-  /** Ease the real lean toward the weight's lean. */
+  /** Ease the visible lean toward the wanted lean; a heaving load overshoots a little. */
   function update(dt, px, pz) {
     recompute(px, pz);
-    const before = state.angle;
-    state.angle += (state.target - state.angle) * Math.min(1, dt * TILT_EASE);
-    // The island loads up faster than it unloads, so a heavy build swings it.
-    if (Math.abs(state.target) > Math.abs(state.angle)) state.angle += (state.target - state.angle) * Math.min(1, dt * TILT_EASE * 0.8);
-    if (Math.abs(state.angle) < Math.abs(before) && Math.sign(state.angle) !== Math.sign(before)) state.angle *= 0.9;
-    state.maxTilt = Math.max(state.maxTilt, Math.abs(state.angle));
+    const pull = Math.min(1, dt * TILT.settle);
+    if (Math.abs(state.target) > Math.abs(state.angle)) {
+      // Loading up swings the island faster than unloading settles it.
+      state.angle += (state.target - state.angle) * Math.min(1, pull * 1.6);
+    } else {
+      state.angle += (state.target - state.angle) * pull;
+    }
+    if (Math.abs(state.angle) > 0.2 && Math.sign(state.angle) !== Math.sign(state.target) && Math.abs(state.target) < 1) {
+      state.angle *= 0.92;
+    }
+    state.peak = Math.max(state.peak, Math.abs(state.angle));
     return state;
   }
 
@@ -93,25 +88,27 @@ export function createBalance(world) {
   }
 
   function addBalloonCluster(side) {
-    state.balloonStacks += 1;
-    state.balloonSide = side;
+    state.balloons += 1;
+    state.liftSide = side >= 0 ? 1 : -1;
   }
 
-  /** Energy the island is holding above its rest weight, 0 to 1, for the debrief and the HUD. */
+  /** How loaded the island is above its floating weight, 0..1, for readouts. */
   function loadRatio() {
-    return Math.min(1, Math.max(0, (state.load - state.baseline) / 260));
+    return Math.min(1, Math.max(0, (state.load - state.rest) / 260));
   }
 
   function reset() {
     state.angle = 0;
     state.target = 0;
+    state.dirX = 1;
+    state.dirZ = 0;
     state.altitude = 0;
-    state.maxTilt = 0;
     state.chain = 0;
-    state.balloonStacks = 0;
-    state.balloonSide = 1;
-    state.baseline = 0;
+    state.balloons = 0;
+    state.liftSide = 1;
+    state.rest = 0;
     state.load = 0;
+    state.peak = 0;
   }
 
   recompute(0, 0);
