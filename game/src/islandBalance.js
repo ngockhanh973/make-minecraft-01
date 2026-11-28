@@ -34,8 +34,9 @@ export function createBalance(world) {
       const block = BLOCKS[id];
       if (!block) return;
       let w = block.weight;
-      // A balloon cluster eases the weight on the side it is tied to, but never turns it negative.
-      if (hang < 1 && w > 0 && x * state.liftSide > 0) w *= hang;
+      // A balloon cluster eases the weight of what you build on the side it is tied to (the island's
+      // own crust is not a balloon's cargo), so lifting a side cannot flip an empty island over.
+      if (hang < 1 && w > 0 && y >= 1 && x * state.liftSide > 0) w *= hang;
       mx += w * (x + 0.5);
       mz += w * (z + 0.5);
       load += w;
@@ -60,7 +61,8 @@ export function createBalance(world) {
     const wanted = state.magnitude * TILT.perMoment - state.chain;
     state.target = Math.max(-TILT.ceiling, Math.min(TILT.ceiling, wanted));
 
-    const excess = Math.max(0, load - state.rest - LIFT.capacity * 0.06 * 100);
+    // Weight beyond what the lift holds makes the island ride lower toward the cloud line.
+    const excess = Math.max(0, load - state.rest - LIFT.capacity);
     const sinkTo = -excess * LIFT.sinkPerWeight;
     state.altitude += (sinkTo - state.altitude) * 0.06;
     return state;
@@ -94,7 +96,7 @@ export function createBalance(world) {
 
   /** How loaded the island is above its floating weight, 0..1, for readouts. */
   function loadRatio() {
-    return Math.min(1, Math.max(0, (state.load - state.rest) / 260));
+    return Math.min(1, Math.max(0, (state.load - state.rest) / LIFT.capacity));
   }
 
   function reset() {

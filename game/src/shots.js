@@ -42,12 +42,20 @@ function playScene(game) {
 
   view.markDirty();
   balance.recompute(0, 0);
-  balance.state.angle = balance.state.target * 0.92;
-  balance.state.peak = 18;
+  balance.state.angle = Math.sign(balance.state.target || 1) * 19;
+  balance.state.peak = 19;
   view.applyTilt(balance.state.angle, balance.state.dirX, balance.state.dirZ, 0);
 
-  // One Dune caught halfway over the east rim, dust trailing behind it.
-  slider.stageSlide(DUNE, { x: 8, y: 1, z: 1 }, { x: 9, y: 1, z: 1 }, 0.55);
+  // A Dune on the near rim, caught halfway over the edge with a dust trail behind it: the block that
+  // let go, in the air against the cloud sea, is the twist in one picture.
+  world.set(5, 1, 6, DUNE);
+  world.set(6, 1, 6, DUNE);
+  view.markDirty();
+  slider.stageSlide(DUNE, { x: 6, y: 1, z: 6 }, { x: 8.2, y: -2.4, z: 6.4 }, 0.4);
+  slider.dustBurst(5.8, 1.3, 6.3, 14);
+  slider.dustBurst(6.6, 1.3, 6.3, 18);
+  slider.dustBurst(7.3, 1.8, 6.3, 16);
+  slider.dustBurst(7.9, 0.8, 6.3, 12);
 
   run.score = 742;
   run.placed = 63;
@@ -58,26 +66,31 @@ function playScene(game) {
   run.tilt = balance.state.angle;
   run.tiltDirX = balance.state.dirX;
   run.tiltDirZ = balance.state.dirZ;
+  // Mid-morning, so the clock and the sun's track read as a day already in progress.
+  game.day.state.time = 168;
+  game.day.apply();
   run.remaining = game.day.remaining();
   run.phase = game.day.state.phase;
   run.progress = game.day.state.progress;
-  game.day.state.time = 168;
-  game.day.apply();
   game.banners.ambient('STEADY', 'soft');
   game.banners.event('SLIDING!', 'hot', 8);
   game.banners.event('BALANCED! +50', 'good', 8);
   game.hud.update(run);
 
-  aimCamera(view.camera, [-16, 9.5, 19], [2.5, 8.5, 0]);
+  view.camera.fov = 90;
+  view.camera.updateProjectionMatrix();
+  aimCamera(view.camera, [22, 7, 26], [12, 15, -2]);
 }
 
 function titleScene(game) {
   game.reset();
   game.run.mode = MODE.title;
+  game.run.cameraStaged = true;
   clearScreens(game);
   document.getElementById('hud').classList.add('hidden');
   game.screens.title.show(game.run.best);
-  aimCamera(game.view.camera, [18, 9, 20], [0, 3.5, 0]);
+  // The card sits low and left of the island, so the title still floats over the real world.
+  aimCamera(game.view.camera, [26, 13, 24], [-9, 21, 0]);
 }
 
 function upgradeScene(game) {

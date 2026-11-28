@@ -108,6 +108,7 @@ export function createGame(parts) {
       phase: 'sunrise',
       progress: 0,
       target: null,
+      cameraStaged: false,
     });
     sampleClock = 0;
     balanceGrace = 0;
@@ -155,6 +156,8 @@ export function createGame(parts) {
     run.dawn = dawn;
     controls.state.breakQueued = false;
     controls.state.placeQueued = false;
+    // The cards are plain buttons, so let go of the mouse first or the pick could never be clicked.
+    if (document.pointerLockElement) document.exitPointerLock?.();
     const falling = balance.state.momentX === 0 ? 1 : Math.sign(balance.state.momentX);
     screens.upgrade.show({ dawn, score: run.score, counts: run.upgradeCounts, side: falling });
   }
@@ -272,7 +275,7 @@ export function createGame(parts) {
     anchor.update(dt);
 
     if (run.mode === MODE.title) {
-      orbitCamera();
+      if (!run.cameraStaged) orbitCamera();
       run.camYaw = controls.state.yaw;
       return;
     }
@@ -360,7 +363,7 @@ export function createGame(parts) {
     if (shown) {
       run.slot = controls.state.slot;
       hud.update(run);
-    } else {
+    } else if (!run.cameraStaged) {
       orbitCamera();
     }
     if (run.mode === MODE.title) view.applyTilt(0, 1, 0, 0);
@@ -368,10 +371,8 @@ export function createGame(parts) {
     view.render();
   }
 
-  screens.title.onBegin(() => {
-    controls.lock();
-    start();
-  });
+  // No pointer lock here: the daybreak cards come up first, and the lock is taken when the build begins.
+  screens.title.onBegin(() => start());
   screens.upgrade.onPick((choice) => takeUpgrade(choice));
   screens.debrief.onAgain(() => {
     screens.debrief.hide();

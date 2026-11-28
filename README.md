@@ -1,79 +1,103 @@
 # TILT — Balance the Island
 
-A first-person voxel sandbox on one floating island, where every block has weight and the island
-leans toward whatever you build. Stack a tower to the glowing sky-anchor 40 blocks up before the sun
-sets — but keep the lean under 40° or the island capsizes into the sea of clouds.
+[![Make Minecraft with a twist — entry](https://make.fun/badge/make-minecraft-01.svg)](https://make.fun)
+[![Live rank](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/rank.svg)](https://make.fun)
+[![Live reward](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/reward.svg)](https://make.fun)
 
-[![make.fun — Make Minecraft](https://make.fun/badge/make-minecraft-01.svg)](https://make.fun)
-[![make.fun rank](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/rank.svg)](https://make.fun)
-[![make.fun reward](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/reward.svg)](https://make.fun)
+A voxel build-'em-up where **building is balancing**. A small island floats over a sea of clouds.
+Every block you place has weight, and the island leans toward whatever you add. Your job is to
+stack a tower from the island up to the glowing sky-anchor forty blocks overhead before the sun
+goes down — without tipping the whole thing into the clouds.
 
-## Play
+![The island leaning at 19° with a Dune sliding off the rim](screenshots/1-play.jpg)
 
-```sh
+## Play it
+
+```bash
 node serve.ts            # serves game/ at http://localhost:8080
 ```
 
-No build step, no network requests: `game/index.html` and its ES modules load three.js from
-`game/vendor/three.min.js`, and every texture is drawn in code at load.
+Then open <http://localhost:8080> in a desktop browser (mouse and keyboard). No build step and no
+network requests: three.js is vendored in `game/vendor/` and every texture is painted in code.
 
-## The build
+## Controls
 
-| Keys | Action |
+| Input | Action |
 | --- | --- |
-| WASD | walk |
-| Mouse | look (click the canvas to capture the pointer) |
-| Space | jump |
-| Shift | sprint |
-| Left click | break a block |
+| `WASD` | walk |
+| Mouse | look |
+| `Space` | jump |
+| `Shift` | sprint |
+| Left click | break the block under the crosshair |
 | Right click | place the selected block |
-| 1–7 | choose Turf, Slate, Dune, Balloon, Anchor, Crystal or Ember |
-| Esc | pause |
+| `1`–`7` | choose a block |
+| `Esc` | pause / release the mouse |
 
-The seven blocks carry weight: Turf 1.0, Slate 1.6, Dune 0.7 (loose), Balloon −0.75 (lifts its side),
-Anchor 4.2 (grips), Crystal 0.25 (scores high), Ember 2.4. Past 25° loose blocks slide downhill; past
-30° the HUD warns; past 40° the island capsizes. The clock gives one eight-minute day and the island
-sinks under too much weight. At each daybreak you pick one of three island upgrades with exact
-numbers: a Balloon Cluster (+30% lift on the heavy side, −10 score), an Anchor Chain (−5° lean,
-−100 score) or Extra Sunlight (+2:00, free), and taking the same family twice pays a set bonus.
+## The rules
 
-## Hand in
+- **Win:** touch the sky-anchor ring hanging 40 blocks above the island's middle.
+- **Lose three ways:** capsize past 40° of tilt, sink below the cloud line, or let the sun set
+  before the ring. One day is eight minutes.
+- **The island leans toward its weight.** Slate and Anchor pull hard, Balloon is *negative*
+  weight and lifts the side it is tied to, Crystal is nearly weightless and scores extra when
+  placed high, Dune and Balloon slide once the lean passes 25°.
+- Pieces that come off the rim or skid downhill are worth points, but they are also the island
+  telling you it is about to go.
+- **Daybreak:** at the first sunrise, and again after four minutes, take one of three island
+  upgrades. Taking the same family twice pays a set bonus.
 
-```sh
+| Block | Weight | What it does |
+| --- | --- | --- |
+| Turf | 1.0 | cheap filler, the island's own top |
+| Slate | 1.6 | solid structure, never slips |
+| Dune | 0.7 | light and loose: slides downhill past 25° |
+| Balloon | −0.75 | lifts its side; +20 score, but it slips |
+| Anchor | 4.2 | very heavy, grips, and can hold a lean down |
+| Crystal | 0.25 | +15 score, +30 more when placed at 10 blocks or higher |
+| Ember | 2.4 | hot, heavy trim |
+
+![Title card](screenshots/2-title.jpg)
+
+## Upgrade cards
+
+| Card | First pick | Second pick (set bonus) |
+| --- | --- | --- |
+| Balloon Cluster | +30% lift on the leaning side, −10 score | +60% lift on that side |
+| Anchor Chain | lean −5° immediately, −100 score | lean −8° immediately |
+| Extra Sunlight | +2:00 on the clock, free | +3:30 on the clock |
+
+![Daybreak upgrade cards](screenshots/3-upgrade.jpg)
+
+## Scoring
+
+Ten points for placing a block, plus the block's own value; +30 for a crystal placed high;
++50 for a placement that pulls the island back toward level; +5 per block that slides; +250 for
+reaching the ring. Anchor Chains are paid for out of the score.
+
+The debrief grades the run S/A/B/C, shows the final score, the blocks placed and broken, the
+maximum tilt, and a chart of how high you stood across the day.
+
+![Debrief with grade, score and height chart](screenshots/4-debrief.jpg)
+
+## Under the hood
+
+- `game/src/game.js` — the rules of a run: modes, the win and loss checks, scoring, upgrades.
+- `game/src/islandBalance.js` — weight becomes a moment, a moment becomes a lean.
+- `game/src/slidePhysics.js` — loose blocks skid and fall past 25°.
+- `game/src/islandView.js`, `textures.js`, `skyAnchor.js`, `dayCycle.js` — the three.js scene,
+  the painted textures, the ring and the sun.
+- `game/src/hud.js`, `tiltMeter.js`, `hudFeedback.js`, `titleScreen.js`, `upgradeCards.js`,
+  `debriefScreen.js` — everything you read on screen.
+- `game/src/shots.js` — the four staged stills behind `?shot=play|title|upgrade|end`.
+
+Hand it in with:
+
+```bash
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-`main.ts` copies `game/` and `screenshots/` beside itself to the output directory and writes
-`dossier.json` with the vendored make.fun library (`vendor/makefun-game.ts`, unchanged).
+which copies `game/` and `screenshots/` to the output directory and writes `dossier.json`.
 
-## Layout
+## Licence
 
-```
-game/
-  index.html            canvas, HUD, title / upgrade / debrief overlays, styling
-  src/
-    main.js             boot + fixed-step loop
-    game.js             the rules of a run, scoring, win/lose, daybreak wiring
-    config.js           every tuning number: island, tilt, day, scoring
-    blockWeights.js     the seven blocks and what they weigh
-    textures.js         code-drawn block textures, sky, clouds, sun
-    voxelWorld.js       the island's block grid and its generation
-    islandView.js       three.js scene, merged block meshes, camera, tilt
-    islandBalance.js    center-of-mass, lean, sinking
-    tiltMeter.js        the big HUD dial
-    slidePhysics.js     loose blocks skidding downhill, with dust
-    skyAnchor.js        the glowing ring and its touch check
-    dayCycle.js         the sun, the clock, the phases
-    playerBody.js       the walking, jumping, building body
-    playerControls.js   pointer lock, keys, clicks
-    voxelRay.js         the crosshair's block ray
-    hud.js              goal, score, clock, hotbar, dial
-    hudFeedback.js      banner system: BALANCED!, STEADY, SLIDING!, TILT WARNING
-    titleScreen.js      title card with counted numbers
-    upgradeCards.js     the three daybreak cards
-    debriefScreen.js    grade, score, chart, stats
-    shots.js            the four staged screenshot scenes
-  vendor/three.min.js   three.js r152, vendored
-vendor/makefun-game.ts  make.fun's dossier library (unchanged)
-screenshots/            four real renders of the game
-```
+MIT. See `LICENSE`.

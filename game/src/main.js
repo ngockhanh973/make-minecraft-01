@@ -50,6 +50,8 @@ const screens = {
 };
 
 const game = createGame({ view, world, balance, slider, anchor, day, hud, banners, controls, player, screens });
+// A read-only handle for the screenshot tooling and for checking a run in the browser console.
+window.__tilt = game;
 
 function pause() {
   if (game.run.mode !== MODE.build) return;

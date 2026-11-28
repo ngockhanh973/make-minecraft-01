@@ -8,6 +8,8 @@ export const FAMILIES = {
     family: 'Balloon Cluster',
     icon: '◎',
     cost: 10,
+    // A balloon's price is a small score penalty, not a gate: it is offered even at zero score.
+    needsScore: false,
     first: { numbers: '+30% lift on the falling side · −10 score', line: 'A cluster tied to the side the island leans toward; that side weighs 30% less.' },
     again: { numbers: '+60% lift total on that side · −10 score', line: 'A second cluster doubles the lift on the same side.' },
     setBonus: 'SET 2/2: +60% lift total on that side.',
@@ -17,6 +19,7 @@ export const FAMILIES = {
     family: 'Anchor Chain',
     icon: '⚓',
     cost: 100,
+    needsScore: true,
     first: { numbers: 'Lean −5° immediately · −100 score', line: 'A chain bites the rim and takes five degrees of lean off right now.' },
     again: { numbers: 'Lean −8° immediately · −100 score', line: 'The chain tightens: eight degrees off the lean instead of five.' },
     setBonus: 'SET 2/2: −8° instead of −5°.',
@@ -55,7 +58,7 @@ export function createUpgradePicker(root, cardsEl, metaEl, scoreEl) {
       const taken = counts[key] ?? 0;
       const repeats = taken > 0;
       const effect = repeats ? def.again : def.first;
-      const affordable = score >= def.cost;
+      const affordable = !def.needsScore || score >= def.cost;
 
       const card = document.createElement('button');
       card.type = 'button';

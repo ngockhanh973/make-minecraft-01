@@ -1,6 +1,22 @@
 [
-  { "name": "1-play.jpg", "query": "?shot=play&seed=7", "scene": "A leaning island at 18°, tower leaning, a Dune caught mid-slide with dust, tilt meter and banners on the HUD" },
-  { "name": "2-title.jpg", "query": "?shot=title&seed=7", "scene": "Title card: TILT, the four counted numbers (7 blocks, 3 ways to lose, 1 island, 40 to the ring)" },
-  { "name": "3-upgrade.jpg", "query": "?shot=upgrade&seed=7", "scene": "Daybreak: three upgrade cards with exact numbers, cost and a 2/2 set bonus on the balloon card" },
-  { "name": "4-debrief.jpg", "query": "?shot=end&seed=7", "scene": "Debrief: grade A, final score 1180, stats and the height-over-time chart with the ring line at 40" }
+  {
+    "name": "1-play.jpg",
+    "query": "?shot=play",
+    "scene": "Play: the island leaning 19 degrees east, tower leaning with it, a Dune caught mid-slide over the near rim with a dust trail, the tilt meter reading 19 degrees and the sky-anchor ring glowing above"
+  },
+  {
+    "name": "2-title.jpg",
+    "query": "?shot=title",
+    "scene": "Title: TILT, Balance the Island, the four counted numbers (7 block types, 3 ways to lose, 1 island, 40 blocks to the ring), controls and the three ways to lose"
+  },
+  {
+    "name": "3-upgrade.jpg",
+    "query": "?shot=upgrade",
+    "scene": "Daybreak: the three upgrade cards with exact numbers, costs and the 2/2 set bonus shown on the already-taken Balloon Cluster"
+  },
+  {
+    "name": "4-debrief.jpg",
+    "query": "?shot=end",
+    "scene": "Debrief: grade A, final score 1180, blocks placed and broken, max tilt, time, and the height-over-time chart with the sky-anchor line at 40"
+  }
 ]

@@ -23,7 +23,7 @@ export const TILT = {
 
 /** The lift under the island: how much weight it carries before it drops toward the clouds. */
 export const LIFT = {
-  capacity: 470,
+  capacity: 150,     // extra weight, above the island's own, the lift holds before it gives
   sinkPerWeight: 0.06,
   cloudLine: -10,
 };
