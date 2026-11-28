@@ -15,8 +15,11 @@ import { createControls } from './playerControls.js';
 import { createSlider } from './slidePhysics.js';
 import { createSkyAnchor } from './skyAnchor.js';
 import { createTitleScreen } from './titleScreen.js';
+import { createTiltPreview } from './tiltPreview.js';
 import { createUpgradePicker } from './upgradeCards.js';
 import { createWorld } from './voxelWorld.js';
+import { createWorldChips } from './worldChips.js';
+import { createWorldGuides } from './worldGuides.js';
 import { stageShot } from './shots.js';
 
 const STEP = 1 / 60;
@@ -39,6 +42,11 @@ const player = createPlayerBody(world);
 const controls = createControls(canvas);
 const hud = createHud(hudRoot);
 const banners = createBanners(document.getElementById('banners'), document.getElementById('toast'));
+// The vertical references and the ghost placement: the two things that make the twist legible in
+// motion and in a single still frame.
+const guides = createWorldGuides(view);
+const preview = createTiltPreview(view);
+const chips = createWorldChips(hudRoot);
 
 const screens = {
   title: createTitleScreen(document.getElementById('titleScreen')),
@@ -52,7 +60,7 @@ const screens = {
   pause: pauseScreen,
 };
 
-const game = createGame({ view, world, balance, slider, anchor, day, hud, banners, controls, player, screens });
+const game = createGame({ view, world, balance, slider, anchor, day, hud, banners, controls, player, screens, guides, preview, chips });
 // A read-only handle for the screenshot tooling and for checking a run in the browser console.
 window.__tilt = game;
 

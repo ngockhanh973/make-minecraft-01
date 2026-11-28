@@ -3,15 +3,48 @@
 // more daylight. The phase names drive the HUD's day tag.
 // remaining() is the number the HUD counts down; addTime() extends the day without moving the sun
 // backwards, so an Extra Sunlight card simply stretches the arc.
+// The light is on the same clock as the sun: warm and high at noon, then a low orange key on one
+// face of the tower with a cool violet rim in the shade, which is the look the cover still wants.
 import { DAY } from './config.js';
 
 const FOG_DAY = 0xffae74;
+const FOG_GOLD = 0xff9455;
 const FOG_DUSK = 0xa8494a;
 
+const SUN_NOON = 0xfff4dc;
+const SUN_GOLD = 0xffa152;
+const SUN_SET = 0xff6a44;
+const HEMI_SKY_DAY = 0xffdcb0;
+const HEMI_SKY_GOLD = 0xffb47a;
+const HEMI_GROUND_DAY = 0x2a6b74;
+const HEMI_GROUND_GOLD = 0x5b3a8f;
+const SKY_CLEAR = 0xffffff;
+const SKY_GOLD = 0xffeccc;
+
+const smooth = (edge0, edge1, x) => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+
 export function createDayCycle(view) {
-  const state = { time: 0, duration: DAY.length, progress: 0, phase: 'sunrise', bought: 0 };
+  const state = { time: 0, duration: DAY.length, progress: 0, phase: 'sunrise', bought: 0, golden: 0 };
   const lightAt = view.sunLight.position;
-  const duskTint = new view.THREE.Color(FOG_DUSK);
+  const rimAt = view.rim.position;
+  const { Color } = view.THREE;
+  const sunTint = new Color(SUN_NOON);
+  const skyTint = new Color(SKY_CLEAR);
+  const skyClearTint = new Color(SKY_CLEAR);
+  const skyGoldTint = new Color(SKY_GOLD);
+  const fogTint = new Color(FOG_DAY);
+  const dayGold = new Color(SUN_GOLD);
+  const dayRed = new Color(SUN_SET);
+  const skyDay = new Color(HEMI_SKY_DAY);
+  const skyGold = new Color(HEMI_SKY_GOLD);
+  const groundDay = new Color(HEMI_GROUND_DAY);
+  const groundGold = new Color(HEMI_GROUND_GOLD);
+  const fogDay = new Color(FOG_DAY);
+  const fogGold = new Color(FOG_GOLD);
+  const duskTint = new Color(FOG_DUSK);
 
   function phaseAt(progress) {
     if (progress < 0.14) return 'sunrise';
@@ -25,18 +58,37 @@ export function createDayCycle(view) {
     const progress = Math.min(1, state.time / state.duration);
     state.progress = progress;
     state.phase = phaseAt(progress);
+    const gold = smooth(0.5, 0.88, progress);
+    state.golden = gold;
 
     const arc = progress * Math.PI;
     const x = -Math.cos(arc) * 330;
     const y = 10 + Math.sin(arc) * 250;
     const z = -250;
     view.sunSprite.position.set(x, y, z);
-    lightAt.set(x * 0.35, Math.max(22, y * 0.5), z * 0.35);
+    // The key light sinks with the sun and swings round to rake one face of the tower.
+    lightAt.set(x * 0.35, Math.max(16, y * 0.5 - gold * 26), z * 0.35);
+    view.sunSprite.scale.setScalar(110 + gold * 34);
 
-    const dusk = progress > 0.82 ? (progress - 0.82) / 0.18 : 0;
-    view.sunSprite.material.color.setRGB(1, 1 - dusk * 0.35, 1 - dusk * 0.55);
-    view.hemi.intensity = 1.05 - dusk * 0.45;
-    view.scene.fog.color.setHex(FOG_DAY).lerp(duskTint, dusk);
+    const dusk = progress > 0.9 ? (progress - 0.9) / 0.1 : 0;
+
+    sunTint.set(SUN_NOON).lerp(dayGold, gold).lerp(dayRed, dusk * 0.75);
+    view.sunLight.color.copy(sunTint);
+    view.sunLight.intensity = 1.35 - gold * 0.16 - dusk * 0.3;
+
+    // Cool violet fills the faces the warm key cannot reach, and a violet rim outlines them.
+    view.hemi.color.copy(skyDay).lerp(skyGold, gold);
+    view.hemi.groundColor.copy(groundDay).lerp(groundGold, gold);
+    view.hemi.intensity = 1.05 - gold * 0.2 - dusk * 0.3;
+    rimAt.set(-x * 0.3, 34, -z * 0.3);
+    view.rim.intensity = gold * 0.55 + dusk * 0.2;
+
+    skyTint.copy(skyClearTint).lerp(skyGoldTint, gold);
+    view.sky.material.color.copy(skyTint);
+    view.sunSprite.material.color.setRGB(1, 1 - dusk * 0.3, 1 - dusk * 0.5);
+
+    fogTint.copy(fogDay).lerp(fogGold, gold).lerp(duskTint, dusk);
+    view.scene.fog.color.copy(fogTint);
   }
 
   function update(dt) {

@@ -4,12 +4,16 @@
 [![Live rank in make-minecraft-01](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/rank.svg)](https://make.fun)
 [![Live reward in make-minecraft-01](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/reward.svg)](https://make.fun)
 
+An entry in make.fun's [Make Minecraft (with a twist!) bounty](https://make.fun/bounty/make-minecraft-01).
+
 A voxel island floats above a sea of clouds, and every block has weight. Put one down and the
 whole island leans toward it. Your tower and your counterweight are the same pile of blocks, so
 **building is balancing**: climb to the sky-anchor ring forty blocks up and touch it before the
 sun goes down, without tipping the island past 40° or sinking it into the clouds.
 
-![The island leaning 21° east, a crooked tower, and a Dune sliding off the rim](screenshots/1-play.jpg)
+![The island leaning at golden hour: the gold plumb line dead vertical, the level plane cutting
+through the tilted deck, a ghost Anchor on the high side promising 27.8° → 25.4°, and a Dune
+sliding off the heavy rim](screenshots/1-play.jpg)
 
 ## Running it
 
@@ -44,6 +48,15 @@ The island's weight is summed into a moment about its middle, and the lean follo
 A tower built on one side tips the island that way; an Anchor on the other side pulls it back.
 Past 25° of lean the loose blocks let go and skid downhill, which is the island warning you that
 the next heavy block may be the last.
+
+Three references make the lean readable at a glance, and none of them lean with the island: a gold
+plumb laser dropped from the sky-anchor, a glowing orb hanging on the plumb line at the built
+load's centre of mass with its live angle, and a ghost level plane at the height the island started
+at. The camera rolls half of the island's lean (capped at 20°), so the cloud horizon tips too.
+
+Aim a block and a translucent ghost shows where it lands, with the lean before and after it —
+`ANCHOR [42t] 27.8° → 25.4° · −2.4° STABILIZE!` in green when it pulls the island back, red when it
+tips it further. The sign that the island is about to go is the high side: put weight there.
 
 | Block | Weight | Behaviour |
 | --- | --- | --- |
@@ -101,6 +114,9 @@ tilt, time on the island, and a height-over-time chart with the 40-block ring li
 | `game/src/tiltMeter.js` | the big dial: scale, bands, needle, downhill arrow |
 | `game/src/game.js` | one run: modes, win and loss checks, scoring, upgrades |
 | `game/src/main.js` | boot, pointer lock, fixed 1/60 s loop |
+| `game/src/worldGuides.js` | the plumb laser, the level plane and the CoM orb, all in world space |
+| `game/src/tiltPreview.js` | the translucent ghost block and its lean promise |
+| `game/src/worldChips.js` | the DOM labels pinned to the orb and the ghost |
 | `game/src/shots.js` | the four `?shot=` stills |
 
 Other modules draw the scene (`islandView`, `textures`, `skyAnchor`, `dayCycle`), the body and

@@ -47,7 +47,7 @@ function secondsOf(text) {
 }
 
 export function createGame(parts) {
-  const { view, world, balance, slider, anchor, day, hud, banners, controls, player, screens } = parts;
+  const { view, world, balance, slider, anchor, day, hud, banners, controls, player, screens, guides, preview, chips } = parts;
 
   const run = {
     mode: MODE.title,
@@ -118,6 +118,8 @@ export function createGame(parts) {
     view.markDirty();
     view.applyTilt(0, 1, 0, 0);
     view.setHighlight(null);
+    preview.hide();
+    chips.clear();
     controls.state.yaw = 0;
     controls.state.pitch = 0;
   }
@@ -215,6 +217,8 @@ export function createGame(parts) {
 
     banners.ambient('');
     view.setHighlight(null);
+    preview.hide();
+    chips.clear();
     if (document.pointerLockElement) document.exitPointerLock?.();
     screens.debrief.show(run);
   }
@@ -272,11 +276,12 @@ export function createGame(parts) {
   }
 
   function step(dt) {
-    anchor.update(dt);
+    anchor.update(dt, day.state.golden);
 
     if (run.mode === MODE.title) {
       if (!run.cameraStaged) orbitCamera();
       run.camYaw = controls.state.yaw;
+      guides.update(dt, { tilt: 0, comX: balance.state.loadComX, comZ: balance.state.loadComZ, predicted: null });
       return;
     }
     if (run.mode !== MODE.build) return;
@@ -305,6 +310,34 @@ export function createGame(parts) {
     const hit = pickCell(world, eye, aim, PLAYER.reach);
     run.target = hit;
     view.setHighlight(hit);
+
+    // The ghost placement and the promise it makes: this block, this lean. Only where a right
+    // click would actually land one, so the promise never lies about an out-of-reach cell.
+    const slotId = HOTBAR[run.slot];
+    const cell = hit ? { x: hit.x + hit.face.x, y: hit.y + hit.face.y, z: hit.z + hit.face.z } : null;
+    let predicted = null;
+    if (
+      cell
+      && world.get(cell.x, cell.y, cell.z) === AIR
+      && !player.occupies(cell.x, cell.y, cell.z)
+      && Math.hypot(cell.x + 0.5 - eye.x, cell.y + 0.5 - eye.y, cell.z + 0.5 - eye.z) <= PLAYER.reach + 0.9
+    ) {
+      predicted = balance.predict(cell.x, cell.y, cell.z, slotId, body.x, body.z);
+      // Compare settled lean with settled lean: the visible angle is still easing toward its target,
+      // so quoting it here would promise a tip-over for a placement that barely moves the island.
+      preview.show(cell, slotId, predicted, balance.state.target);
+    } else {
+      preview.hide();
+    }
+
+    const ghost = preview.info();
+    guides.update(dt, {
+      tilt: run.tilt,
+      comX: balance.state.loadComX,
+      comZ: balance.state.loadComZ,
+      predicted: ghost && predicted ? { comX: predicted.comX, comZ: predicted.comZ, tone: ghost.tone } : null,
+    });
+    run.prediction = ghost ? { from: ghost.from, to: ghost.to, tone: ghost.tone } : null;
 
     const clicks = controls.takeClicks();
     if (clicks.breakBlock && hit) breakBlock(hit);
@@ -363,8 +396,17 @@ export function createGame(parts) {
     if (shown) {
       run.slot = controls.state.slot;
       hud.update(run);
-    } else if (!run.cameraStaged) {
-      orbitCamera();
+      // The world labels follow the live camera, so a lean during the shot moves them and a staged
+      // frame lands them exactly where the block and the orb are.
+      const pts = guides.points();
+      chips.setCom(pts.com, run.tilt, run.tiltDirX, run.tiltDirZ);
+      chips.setPreview(preview.info());
+      // The camera may have moved this step; pin the labels with its current matrices, not last frame's.
+      view.syncCamera();
+      chips.place(view);
+    } else {
+      chips.clear();
+      if (!run.cameraStaged) orbitCamera();
     }
     if (run.mode === MODE.title) view.applyTilt(0, 1, 0, 0);
     banners.update(1 / 60);
@@ -382,7 +424,8 @@ export function createGame(parts) {
   showHud(false);
 
   return {
-    run, world, view, balance, day, player, controls, screens, slider, banners, hud,
+    run, world, view, balance, day, player, controls, screens, slider, banners, hud, anchor,
+    guides, preview, chips,
     step, frame, start, reset, finish, offerUpgrade,
     blocksUp: BLOCKS_UP,
     mode: () => run.mode,

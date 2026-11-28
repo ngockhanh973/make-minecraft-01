@@ -6,7 +6,7 @@
 //   2. terminal two:  node tools/shoot.mjs
 //
 // Both CHROME_PATH and BASE_URL can be pointed elsewhere if Chrome lives in a different place or
-// the server was started with --port.
+// the server was started with --port. SCENES=play re-shoots just the cover while it is being tuned.
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, statSync } from 'node:fs';
 
@@ -24,6 +24,9 @@ const PLATES = [
 // make.fun allows 262144 bytes per still; aim a little under it.
 const BYTE_LIMIT = 250 * 1024;
 
+// SCENES=play,title limits the run to the named stills; with it unset every plate is shot.
+const only = (process.env.SCENES ?? '').split(',').map((name) => name.trim()).filter(Boolean);
+
 mkdirSync('screenshots', { recursive: true });
 
 const browser = await puppeteer.launch({
@@ -38,6 +41,7 @@ const browser = await puppeteer.launch({
 let bad = false;
 
 for (const plate of PLATES) {
+  if (only.length && !only.includes(plate.scene)) continue;
   const page = await browser.newPage();
   const trouble = [];
   page.on('pageerror', (error) => trouble.push(`page error: ${error.message}`));

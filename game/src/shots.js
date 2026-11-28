@@ -17,75 +17,111 @@ function clearScreens(game) {
 }
 
 function playScene(game) {
-  const { world, balance, view, slider, run } = game;
+  const { world, balance, view, slider, run, preview, guides, anchor } = game;
   game.reset();
   run.mode = MODE.build;
   clearScreens(game);
   document.getElementById('hud').classList.remove('hidden');
-  run.slot = 3;
+  run.slot = 4; // the anchor is in hand: the block that pulls the high side back down
 
-  // The tower is deliberately crooked: it steps east every fourth course, so even before the island
-  // leans the spiral reads as a thing being pushed off balance. Slate body, an anchor for mass, a
-  // balloon fighting it, and crystal courses near the crown.
-  for (let y = 1; y <= 15; y += 1) {
-    const step = Math.floor(y / 4);
-    world.set(step, y, 0, y >= 12 ? CRYSTAL : y === 5 ? ANCHOR : y === 9 ? BALLOON : SLATE);
+  // A crystal-and-balloon sky tower on the HIGH (west) side. It is nearly weightless, so it costs the
+  // balance nothing while the sun catches it, and the island's own lean carries its crown up over the
+  // ring's fixed line. Slate feet, red balloons for lift, crystal courses to the unfinished tip.
+  for (let y = 1; y <= 30; y += 1) {
+    let id = CRYSTAL;
+    if (y <= 3) id = SLATE;
+    if (y === 6 || y === 19) id = ANCHOR;
+    if (y === 11 || y === 23) id = BALLOON;
+    if (y === 30) id = EMBER;
+    for (const x of [-7, -6]) for (const z of [-2, -3]) world.set(x, y, z, id);
   }
-  world.set(3, 16, 0, CRYSTAL);
-  world.set(2, 17, 0, EMBER);
+  // A few turf steps up the tower's high side, so it reads as something walked up, not extruded.
+  for (const [x, y, z] of [[-8, 1, -3], [-8, 1, 0], [-8, 2, -2], [-5, 2, -2], [-4, 3, -2], [-5, 16, -3], [-5, 8, -4]]) world.set(x, y, z, TURF);
+  // A small cairn on the high rim, so the ghost block on top of it stands clear of the deck and the
+  // sky behind it, instead of being lost against the turf.
+  world.set(-8, 1, 2, TURF);
+  world.set(-8, 2, 2, TURF);
+  world.set(-8, 3, 2, TURF);
+  world.set(-7, 1, 2, TURF);
+  world.set(-8, 1, 1, TURF);
 
-  // A heavy slate-and-dune pier eastward, which is what makes the whole island lean that way.
+  // The ballast that makes the whole island lean EAST: an anchor pier on the downhill rim, plus a
+  // slate apron in front of it. Heavy, deliberate, and exactly the side the tower is fighting.
   for (let x = 3; x <= 8; x += 1) {
-    for (let z = -2; z <= 2; z += 1) {
-      world.set(x, 1, z, (x + z) % 3 === 0 ? DUNE : SLATE);
+    for (let z = -4; z <= 3; z += 1) {
+      if (x >= 7) world.set(x, 1, z, ANCHOR);
+      else world.set(x, 1, z, (x + z) % 4 === 0 ? DUNE : SLATE);
     }
   }
-  for (const [x, z] of [[4, 3], [6, -4], [-4, 4], [-6, -2]]) world.set(x, 1, z, TURF);
+  for (const [x, z] of [[4, 5], [6, -6], [-4, 5], [-6, -3]]) world.set(x, 1, z, TURF);
 
   view.markDirty();
-  balance.recompute(0, 0);
-  balance.state.angle = Math.sign(balance.state.target || 1) * 21;
-  balance.state.peak = 21;
+  balance.recompute(0.5, 0.5);
+  // The pose is the load's own lean, not a number typed over it: the plate and the ghost label then
+  // agree with exactly what this island would do if it were left alone.
+  const lean = Math.abs(balance.state.target);
+  balance.state.angle = lean;
+  balance.state.peak = lean;
   view.applyTilt(balance.state.angle, balance.state.dirX, balance.state.dirZ, 0);
 
-  // A Dune on the near rim, caught halfway over the edge with a dust trail behind it: the block that
-  // let go, in the air against the cloud sea, is the twist in one picture.
-  world.set(5, 1, 6, DUNE);
-  world.set(6, 1, 6, DUNE);
-  world.set(7, 1, 2, DUNE);
+  // A Dune on the downhill rim, caught halfway over the edge with a dust trail behind it: the block
+  // that let go, in the air against the cloud sea, is the twist in one picture.
+  world.set(6, 1, 5, DUNE);
+  world.set(7, 1, 4, DUNE);
   view.markDirty();
-  slider.stageSlide(DUNE, { x: 6, y: 1, z: 6 }, { x: 9.4, y: -3.2, z: 6.6 }, 0.45);
-  slider.stageSlide(DUNE, { x: 7, y: 1, z: 2 }, { x: 10.2, y: -2.6, z: 2.4 }, 0.3);
-  slider.dustBurst(5.6, 1.4, 6.3, 18);
-  slider.dustBurst(6.4, 1.6, 6.3, 22);
-  slider.dustBurst(7.2, 1.9, 6.3, 20);
-  slider.dustBurst(8.0, 1.1, 6.4, 16);
-  slider.dustBurst(7.6, 1.5, 2.4, 18);
-  slider.dustBurst(8.6, 1.0, 2.4, 14);
+  slider.stageSlide(DUNE, { x: 6, y: 1, z: 6 }, { x: 9.6, y: -3.0, z: 6.4 }, 0.5);
+  slider.stageSlide(DUNE, { x: 7, y: 1, z: 4 }, { x: 10.4, y: -2.4, z: 4.3 }, 0.28);
+  slider.dustBurst(5.8, 1.4, 5.6, 20);
+  slider.dustBurst(6.6, 1.7, 6.0, 24);
+  slider.dustBurst(7.4, 1.9, 6.2, 22);
+  slider.dustBurst(8.2, 1.2, 6.4, 18);
+  slider.dustBurst(8.8, 1.0, 6.5, 14);
+  slider.dustBurst(7.8, 1.6, 4.2, 16);
 
   run.score = 742;
-  run.placed = 63;
+  run.placed = 88;
   run.broken = 21;
-  run.maxTilt = 21;
-  run.height = 17;
-  run.maxHeight = 17;
-  run.tilt = balance.state.angle;
+  run.maxTilt = lean;
+  run.height = 30;
+  run.maxHeight = 30;
+  run.tilt = lean;
   run.tiltDirX = balance.state.dirX;
   run.tiltDirZ = balance.state.dirZ;
-  // Mid-morning, so the clock and the sun's track read as a day already in progress.
-  game.day.state.time = 168;
+
+  // Golden hour: 85% of the day, the low warm key and the violet shade the still is lit for.
+  game.day.state.time = game.day.state.duration * 0.85;
   game.day.apply();
+  anchor.update(0, game.day.state.golden);
   run.remaining = game.day.remaining();
   run.phase = game.day.state.phase;
   run.progress = game.day.state.progress;
+
+  // The ghost: an anchor on the HIGH (west) side, with the lean it promises and the pin it moves.
+  const ghost = { x: -8, y: 4, z: 2 };
+  const prediction = balance.predict(ghost.x, ghost.y, ghost.z, ANCHOR, 0.5, 0.5);
+  preview.show(ghost, ANCHOR, prediction, lean);
+  guides.update(0, {
+    tilt: lean,
+    comX: balance.state.loadComX,
+    comZ: balance.state.loadComZ,
+    predicted: { comX: prediction.comX, comZ: prediction.comZ, tone: preview.info()?.tone ?? 'good' },
+  });
+
   game.banners.ambient('');
-  game.banners.event('SLIDING!', 'hot', 8);
+  game.banners.event('SLIDING!', 'hot', 30);
+  // Off the ring's column for the still: the alert is the loudest thing on the page and would
+  // otherwise sit right on top of the sky-anchor, which is the whole point of the shot.
+  const bannersEl = document.getElementById('banners');
+  bannersEl.style.left = '300px';
+  bannersEl.style.transform = 'none';
+  bannersEl.style.alignItems = 'flex-start';
   game.hud.update(run);
 
-  // A low wide angle: the whole island, the crooked tower and the ring at 40 all in one frame.
-  view.camera.fov = 76;
+  // A wide, close angle so the island fills the lower frame and the ring hangs just over the tower's
+  // unfinished tip: the ring is the one thing the sun clock is counting down to.
+  view.camera.fov = 78;
   view.camera.updateProjectionMatrix();
-  aimCamera(view.camera, [31, 11, 31], [-14, 21, 0]);
+  view.aim([4, 8.5, 31], [1.5, 18.5, 0]);
 }
 
 function titleScene(game) {

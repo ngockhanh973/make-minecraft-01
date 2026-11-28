@@ -207,6 +207,55 @@ export function makeSunTexture(THREE) {
   return texture;
 }
 
+/**
+ * The plumb laser's skin: bright dashes on clear ground. Wrapped round a thin cylinder it reads as a
+ * measuring beam rather than a light-shaft, which is what makes it look like it hangs from the ring.
+ */
+export function makeBeamTexture(THREE) {
+  const el = canvasOf(16, 128);
+  const ctx = el.getContext('2d');
+  for (let y = 0; y < 128; y += 16) {
+    const grad = ctx.createLinearGradient(0, y, 0, y + 10);
+    grad.addColorStop(0, 'rgba(255,246,214,0.95)');
+    grad.addColorStop(1, 'rgba(255,196,90,0.1)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(4, y, 8, 9);
+  }
+  const texture = new THREE.CanvasTexture(el);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1, 5);
+  if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** The ghost level plane: a faint gold surveyor's grid, so a "flat" surface is visible as flat. */
+export function makeLevelGridTexture(THREE) {
+  const size = 128;
+  const el = canvasOf(size);
+  const ctx = el.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+  ctx.strokeStyle = 'rgba(255,226,168,0.55)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, size - 2, size - 2);
+  ctx.strokeStyle = 'rgba(255,214,150,0.28)';
+  ctx.lineWidth = 1;
+  for (let i = 32; i < size; i += 32) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, size);
+    ctx.moveTo(0, i);
+    ctx.lineTo(size, i);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(el);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(4, 4);
+  if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 /** One soft speck, shared by the sliding blocks' dust and the ring's orbiting motes. */
 export function makeMoteTexture(THREE) {
   const el = canvasOf(32);

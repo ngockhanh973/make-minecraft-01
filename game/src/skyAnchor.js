@@ -52,8 +52,12 @@ export function createSkyAnchor(view) {
 
   let clock = 0;
 
-  function update(dt) {
+  /** `golden` (0..1) is the day clock's warmth: at dusk the ring is rim-lit and its halo widens. */
+  function update(dt, golden = 0) {
     clock += dt;
+    band.material.color.setRGB(1, 0.94 - golden * 0.07, 0.72 - golden * 0.18);
+    halo.material.color.setRGB(1, 0.71 + golden * 0.1, 0.29 + golden * 0.22);
+    halo.material.opacity = 0.28 + golden * 0.34;
     group.position.y = RING + Math.sin(clock * 0.7) * 0.35;
     group.rotation.y += dt * 0.25;
     band.rotation.z = Math.sin(clock * 0.5) * 0.12;

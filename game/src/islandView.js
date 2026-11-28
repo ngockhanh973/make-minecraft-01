@@ -87,6 +87,10 @@ export function createIslandView(canvas) {
   const bounce = new THREE.DirectionalLight(0x7fe0d2, 0.32);
   bounce.position.set(30, -44, -20);
   scene.add(bounce);
+  // Rims the tower from the shade side at golden hour: violet where the sun cannot reach.
+  const rim = new THREE.DirectionalLight(0xa17cff, 0);
+  rim.position.set(55, 30, -40);
+  scene.add(rim);
 
   // Everything on the island lives in this group, so one rotation leans the entire world.
   const island = new THREE.Group();
@@ -143,7 +147,26 @@ export function createIslandView(canvas) {
   const tilt = new THREE.Quaternion();
   const axis = new THREE.Vector3();
   const point = new THREE.Vector3();
+  const ahead = new THREE.Vector3();
+  const flatUp = new THREE.Vector3(0, 1, 0);
+  const islandUp = new THREE.Vector3();
+  const rolledUp = new THREE.Vector3();
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** The lean's own up direction, capped at 20° of camera roll. */
+  const ROLL_CAP = (20 * Math.PI) / 180;
+
+  /**
+   * Half the island's lean, as an up vector for the camera. Blending the world's up with the island's
+   * tips the horizon by half the tilt (20° at the 40° capsize), which is what tells a still image
+   * that the whole world is leaning and not that the camera is. A flat island returns plain world up.
+   */
+  function leanUp() {
+    islandUp.set(0, 1, 0).applyQuaternion(island.quaternion);
+    rolledUp.copy(flatUp).lerp(islandUp, 0.5).normalize();
+    const gap = rolledUp.angleTo(flatUp);
+    if (gap > ROLL_CAP) rolledUp.copy(flatUp).lerp(rolledUp, ROLL_CAP / gap).normalize();
+    return rolledUp;
+  }
 
   /**
    * Lean the island about its middle so the (dirX, 0, dirZ) side goes down. `altitude` is applied to
@@ -166,12 +189,34 @@ export function createIslandView(canvas) {
     euler.set(pitch, yaw, 0);
     look.setFromEuler(euler);
     camera.quaternion.copy(island.quaternion).multiply(look);
+    // Aim the same way again, but with the rolled-up horizon the lean asks for.
+    camera.getWorldDirection(ahead);
+    ahead.multiplyScalar(20).add(camera.position);
+    camera.up.copy(leanUp());
+    camera.lookAt(ahead);
+  }
+
+  /** A staged shot's camera: from a world point, at a world point, rolled with the lean. */
+  function aim(from, at) {
+    camera.position.set(from[0], from[1], from[2]);
+    camera.up.copy(leanUp());
+    camera.lookAt(at[0], at[1], at[2]);
   }
 
   /** An island-local point in world space (the ring check needs it). */
   function toWorld(x, y, z) {
     point.set(x, y, z);
     return island.localToWorld(point);
+  }
+
+  /**
+   * Bring the camera's matrices up to date without a render. The DOM labels are pinned by
+   * projecting world points through the camera *before* the frame is drawn, so without this they
+   * would trail the view by one frame (very visible on a staged still).
+   */
+  function syncCamera() {
+    camera.updateMatrixWorld();
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   }
 
   function resize(width, height) {
@@ -186,10 +231,10 @@ export function createIslandView(canvas) {
   }
 
   return {
-    THREE, renderer, scene, camera,
+    THREE, renderer, scene, camera, sky,
     islandGroup: island, blocksGroup, materials, moteTexture,
-    sunSprite, sunLight, hemi,
-    attachWorld, markDirty, setHighlight, applyTilt, placeCamera, toWorld, resize, render,
+    sunSprite, sunLight, hemi, rim, bounce,
+    attachWorld, markDirty, setHighlight, applyTilt, placeCamera, aim, leanUp, toWorld, resize, render, syncCamera,
     ringHeight: RING,
     eyeHeight: PLAYER.eye,
     skyColourOf: COLOURS.skyGlow,

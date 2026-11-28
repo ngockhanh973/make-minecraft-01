@@ -149,6 +149,24 @@
   }
   #toast.on { opacity: 1; }
 
+  /* ---------- world-anchored labels: the CoM readout and the ghost's promise ---------- */
+  .chip {
+    position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 12px));
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 5px 11px 6px; border: 2px solid var(--line-2); border-radius: 8px;
+    background: rgba(253, 242, 216, 0.95); box-shadow: var(--shadow);
+    white-space: nowrap; pointer-events: none;
+  }
+  .chip b { font-size: 21px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; color: var(--teal); }
+  .chip span { font-size: 9px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-dim); }
+  .chip.preview { padding: 7px 15px 8px; border-width: 3px; }
+  .chip.preview b { font-size: 27px; }
+  .chip.preview span { font-size: 11px; letter-spacing: 0.1em; }
+  .chip.preview.good { border-color: #1f7a48; background: rgba(238, 253, 240, 0.97); }
+  .chip.preview.good b, .chip.preview.good span { color: #14713d; }
+  .chip.preview.bad { border-color: #a32a12; background: rgba(255, 240, 233, 0.97); }
+  .chip.preview.bad b, .chip.preview.bad span { color: #a32a12; }
+
   /* ---------- overlays ---------- */
   .screen {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -279,6 +297,8 @@
     <div id="crosshair"></div>
     <div id="banners"></div>
     <div id="toast"></div>
+    <div id="comChip" class="chip hidden"></div>
+    <div id="previewChip" class="chip preview hidden"></div>
   </div>
 
   <!-- title -->
@@ -291,7 +311,8 @@
       <p class="blurb">
         One small island drifts above a sea of clouds. <b>Every block has weight</b>, and the
         island leans toward whatever you add, so a tower is also a balancing act. Climb to the
-        glowing sky-anchor forty blocks up without tipping the whole thing over.
+        glowing sky-anchor forty blocks up without tipping the whole thing over. The gold plumb line
+        never moves: the island does, and the ghost block shows you the lean before you commit.
       </p>
       <div class="counts">
         <div class="count"><b>7</b><span>block types</span></div>
