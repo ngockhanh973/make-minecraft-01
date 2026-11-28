@@ -1,8 +1,10 @@
 // The sky-anchor: a glowing ring hanging forty blocks over the island's middle, with a soft halo, a
 // faint beam down toward the island and a halo of motes orbiting it. It is fixed in the world and not
 // on the island, so a leaning island really does carry your tower away from it. Touch it to win.
+// touchesWorld() takes a world-space point because the ring does not lean with the island.
 import { RING } from './config.js';
 
+/** How close the eye has to come to the ring's centre, in blocks, for the win to count. */
 const TOUCH_RADIUS = 3.4;
 const MOTES = 26;
 

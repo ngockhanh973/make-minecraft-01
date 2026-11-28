@@ -4,25 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TILT — Balance the Island</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233a2016'/%3E%3Cpath d='M5 20h22l-4 7H9z' fill='%237fb84b'/%3E%3Cpath d='M17 3l5 4-4 12h-4l-2-9z' fill='%23f68a3c'/%3E%3C/svg%3E">
+<meta name="description" content="A voxel island floats over the clouds. Every block has weight, so every block you place tilts the island. Build to the sky-anchor before the sun sets.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23173b3a'/%3E%3Cpath d='M4 21h24l-5 7H9z' fill='%237cb84a'/%3E%3Cpath d='M16 4l6 5-4 12h-5l-2-9z' fill='%23f68a3c'/%3E%3C/svg%3E">
 <style>
+  /* ---------- palette: deep sea-glass behind, sun-warmed paper in front ---------- */
   :root {
-    --cream: #fdf1d6;
-    --paper: #fff8e7;
-    --ink: #3a2016;
-    --ink-soft: #6d4a35;
-    --line: #d9b98c;
-    --sun: #ffb54a;
-    --hot: #e2542a;
-    --teal: #1f8a8a;
-    --good: #2f8f5b;
-    --warn: #d8451c;
+    --deep: #122a2b;
+    --paper: #fdf2d8;
+    --paper-2: #fff9ea;
+    --ink: #33231a;
+    --ink-dim: #73573f;
+    --line: #d7b78a;
+    --line-2: #b98a5a;
+    --coral: #e2532a;
+    --gold: #ffbf4a;
+    --teal: #1d8383;
+    --green: #2c8c58;
+    --red: #d6411c;
     --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --shadow: 0 5px 0 rgba(24, 12, 8, 0.34);
   }
-  * { box-sizing: border-box; }
+  *, *::before, *::after { box-sizing: border-box; }
   html, body {
     margin: 0; height: 100%; overflow: hidden;
-    background: #2a1116; color: var(--ink);
+    background: var(--deep); color: var(--ink);
     font-family: var(--font);
     -webkit-font-smoothing: antialiased;
   }
@@ -31,231 +36,262 @@
   #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; }
   .hidden { display: none !important; }
 
-  .panel {
-    background: rgba(253, 241, 214, 0.95);
-    border: 2px solid #b98a5a;
-    border-radius: 11px;
-    color: var(--ink);
-    box-shadow: 0 6px 0 rgba(58, 32, 22, 0.32), inset 0 1px 0 #fffaf0;
+  .plate {
+    background: rgba(253, 242, 216, 0.96);
+    border: 2px solid var(--line-2);
+    border-radius: 10px;
+    box-shadow: var(--shadow), inset 0 1px 0 #fffdf6;
   }
-  .label {
-    font-size: 11px; font-weight: 800; letter-spacing: 0.16em;
-    text-transform: uppercase; color: var(--ink-soft);
+  .cap {
+    font-size: 10px; font-weight: 800; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--ink-dim);
   }
-  .value { font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 900; line-height: 1; }
 
-  /* ---------------- in-play HUD ---------------- */
+  /* ---------- HUD ---------- */
   #hud { position: absolute; inset: 0; }
 
-  #goalPanel { position: absolute; left: 18px; top: 16px; min-width: 214px; padding: 10px 15px 12px; }
-  #goalPanel .value { font-size: 29px; margin: 3px 0 6px; }
-  #heightRow {
-    display: flex; align-items: baseline; gap: 5px;
-    font-size: 13px; font-weight: 800; color: var(--ink-soft);
-    border-top: 1px dashed var(--line); padding-top: 6px;
+  #goalPanel {
+    position: absolute; left: 20px; top: 18px;
+    width: 236px; padding: 11px 15px 13px;
   }
-  #heightRow #heightValue { font-size: 25px; font-weight: 900; color: var(--hot); }
+  #goalValue { font-size: 27px; font-weight: 900; margin: 5px 0 9px; }
+  #heightRow {
+    display: flex; align-items: flex-end; gap: 6px;
+    border-top: 2px dashed var(--line); padding-top: 8px;
+    font-size: 12px; font-weight: 800; color: var(--ink-dim);
+    letter-spacing: 0.04em;
+  }
+  #heightRow #heightValue { font-size: 30px; font-weight: 900; color: var(--coral); }
+  #heightRow .of { padding-bottom: 4px; }
 
   #sunPanel {
-    position: absolute; left: 50%; top: 16px; transform: translateX(-50%);
-    min-width: 216px; padding: 8px 18px 11px; text-align: center;
+    position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
+    width: 230px; padding: 8px 16px 12px; text-align: center;
   }
-  #dayTag { font-size: 10px; font-weight: 800; letter-spacing: 0.2em; color: var(--ink-soft); text-transform: uppercase; }
-  #sunPanel .value { font-size: 33px; margin-top: 1px; }
-  #sunTrack { position: relative; height: 9px; margin-top: 8px; border-radius: 5px; background: #e8cfa4; overflow: hidden; }
-  #sunFill { position: absolute; inset: 0 auto 0 0; width: 12%; background: linear-gradient(90deg, #ffd25c, #ff8a3c, #b23a54); border-radius: 5px; }
+  #dayTag { font-size: 10px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-dim); }
+  #clockValue { font-size: 34px; margin: 2px 0 9px; }
+  #sunTrack {
+    position: relative; height: 10px; border-radius: 6px;
+    background: #ead2a6; box-shadow: inset 0 1px 2px rgba(80, 40, 20, 0.2);
+  }
+  #sunFill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 10%;
+    border-radius: 6px; background: linear-gradient(90deg, #ffd45e 0%, #ff9b3d 58%, #bf3f52 100%);
+  }
   #sunIcon {
-    position: absolute; top: -5px; left: 12%; width: 18px; height: 18px; margin-left: -9px;
-    border-radius: 50%; background: radial-gradient(circle at 34% 32%, #fffbd8, #ffb42e 62%, #e2622a);
-    box-shadow: 0 0 11px #ffc95e;
+    position: absolute; top: -6px; left: 10%; width: 20px; height: 20px; margin-left: -10px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 36% 32%, #fffce0 0%, #ffc93f 55%, #e8641f 100%);
+    box-shadow: 0 0 12px rgba(255, 198, 80, 0.95);
   }
 
-  #scorePanel { position: absolute; right: 18px; top: 16px; min-width: 156px; padding: 10px 16px 11px; text-align: right; }
-  #scorePanel .value { font-size: 38px; margin-top: 2px; }
+  #scorePanel {
+    position: absolute; right: 20px; top: 18px;
+    width: 164px; padding: 10px 16px 12px; text-align: right;
+  }
+  #scoreValue { font-size: 40px; margin-top: 3px; }
 
-  /* The tilt dial is the one number you cannot miss. */
-  #tiltPanel { position: absolute; left: 18px; bottom: 18px; width: 300px; padding: 9px 12px 8px; }
-  #tiltPanel .label { display: flex; justify-content: space-between; gap: 10px; }
-  #tiltSide { color: var(--hot); }
-  #tiltCanvas { display: block; width: 274px; height: 157px; margin: 2px auto 0; }
+  #tiltPanel {
+    position: absolute; left: 20px; bottom: 20px;
+    width: 310px; padding: 9px 12px 6px;
+  }
+  #tiltPanel .cap { display: flex; justify-content: space-between; align-items: baseline; }
+  #tiltSide { color: var(--coral); letter-spacing: 0.12em; }
+  #tiltCanvas { display: block; width: 280px; height: 161px; margin: 2px auto 0; }
 
   #hotbar {
-    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
-    display: flex; gap: 6px; padding: 7px;
+    position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%);
+    display: flex; gap: 5px; padding: 6px;
   }
   .slot {
-    position: relative; width: 72px; height: 64px;
+    position: relative; width: 70px; height: 62px;
     display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    padding-bottom: 5px; border: 2px solid var(--line); border-radius: 8px;
-    background: var(--paper); font-size: 10px; font-weight: 800; color: var(--ink-soft);
+    padding-bottom: 5px; border: 2px solid var(--line); border-radius: 7px;
+    background: var(--paper-2); font-size: 10px; font-weight: 800; color: var(--ink-dim);
   }
-  .slot .key { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 900; opacity: 0.6; color: var(--ink); }
-  .slot .swatch { width: 26px; height: 26px; margin: 3px 0 3px; border: 1px solid rgba(58, 32, 22, 0.35); border-radius: 4px; }
-  .slot.active { border-color: var(--hot); background: #fff2d4; box-shadow: 0 0 0 2px rgba(226, 84, 42, 0.32); }
+  .slot .key { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 900; color: var(--ink); opacity: 0.55; }
+  .slot .swatch { width: 24px; height: 24px; margin: 4px 0 3px; border: 1px solid rgba(51, 35, 26, 0.35); border-radius: 3px; }
+  .slot.active { border-color: var(--coral); background: #fff0cd; box-shadow: 0 0 0 2px rgba(226, 83, 42, 0.28); }
 
-  #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; opacity: 0.9; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; opacity: 0.92; }
   #crosshair::before, #crosshair::after {
-    content: ""; position: absolute; background: #fff8e7;
-    box-shadow: 0 0 3px rgba(30, 12, 8, 0.75);
+    content: ""; position: absolute; background: #fffaea;
+    box-shadow: 0 0 3px rgba(20, 10, 6, 0.8);
   }
-  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
-  #crosshair::after { left: 0; top: 8px; width: 18px; height: 2px; }
+  #crosshair::before { left: 7px; top: 0; width: 2px; height: 16px; }
+  #crosshair::after { left: 0; top: 7px; width: 16px; height: 2px; }
 
   #banners {
-    position: absolute; left: 50%; top: 124px; transform: translateX(-50%);
-    display: flex; flex-direction: column; align-items: center; gap: 8px; width: 580px;
+    position: absolute; left: 50%; top: 128px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    width: 600px;
   }
   .banner {
-    padding: 8px 20px; border: 2px solid #b98a5a; border-radius: 8px;
-    background: rgba(253, 241, 214, 0.95);
-    font-size: 26px; font-weight: 900; letter-spacing: 0.06em;
-    box-shadow: 0 5px 0 rgba(58, 32, 22, 0.28);
-    animation: pop 170ms ease-out;
+    padding: 7px 20px; border: 2px solid var(--line-2); border-radius: 8px;
+    background: rgba(253, 242, 216, 0.96);
+    font-size: 25px; font-weight: 900; letter-spacing: 0.05em;
+    box-shadow: var(--shadow);
+    animation: rise 160ms ease-out;
   }
-  .banner.good { color: #fff8e7; background: rgba(47, 143, 91, 0.96); border-color: #1d5c39; }
-  .banner.hot { color: #fff6e6; background: rgba(226, 84, 42, 0.95); border-color: #8c2a10; }
-  .banner.warn { color: #fff6e6; background: rgba(216, 69, 28, 0.95); border-color: #8c2a10; animation: flash 600ms infinite alternate; }
-  .banner.soft { font-size: 18px; letter-spacing: 0.18em; color: var(--teal); }
-  @keyframes pop { from { transform: scale(0.88); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-  @keyframes flash { from { opacity: 1; } to { opacity: 0.5; } }
+  .banner.good { color: #fffaea; background: rgba(44, 140, 88, 0.97); border-color: #1a5b35; }
+  .banner.hot { color: #fff4e4; background: rgba(226, 83, 42, 0.96); border-color: #8b2a0f; }
+  .banner.warn { color: #fff4e4; background: rgba(214, 65, 28, 0.97); border-color: #8b2a0f; animation: pulse 620ms infinite alternate; }
+  .banner.soft { font-size: 17px; letter-spacing: 0.22em; color: var(--teal); }
+  @keyframes rise { from { transform: translateY(6px) scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.45; } }
 
   #toast {
-    position: absolute; left: 50%; top: 57%; transform: translateX(-50%);
-    font-size: 20px; font-weight: 800; color: #fff6e6;
-    text-shadow: 0 2px 7px rgba(40, 10, 10, 0.75);
-    opacity: 0; transition: opacity 150ms;
+    position: absolute; left: 50%; top: 56%; transform: translateX(-50%);
+    font-size: 19px; font-weight: 800; color: #fff4e4;
+    text-shadow: 0 2px 8px rgba(30, 8, 8, 0.8);
+    opacity: 0; transition: opacity 140ms;
   }
   #toast.on { opacity: 1; }
 
-  /* ---------------- full screens ---------------- */
+  /* ---------- overlays ---------- */
   .screen {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    pointer-events: auto; padding: 20px;
+    pointer-events: auto; padding: 22px;
   }
-  #titleScreen { background: linear-gradient(180deg, rgba(58, 17, 23, 0.5), rgba(104, 33, 22, 0.82)); }
-  #upgradeScreen { background: rgba(46, 18, 16, 0.58); }
-  #debriefScreen { background: rgba(38, 15, 17, 0.62); }
-  #pauseScreen { background: rgba(38, 15, 17, 0.55); }
+  #titleScreen { background: radial-gradient(120% 95% at 62% 8%, rgba(28, 70, 68, 0.22), rgba(55, 20, 18, 0.84)); justify-content: flex-start; padding-left: 3.5vw; }
+  #upgradeScreen, #debriefScreen, #pauseScreen { background: rgba(24, 26, 24, 0.55); }
 
-  .title-card { width: min(950px, 94vw); padding: 30px 44px 26px; }
+  .title-card { width: min(790px, 62vw); padding: 24px 32px 20px; }
+  .brand { display: flex; align-items: flex-end; gap: 18px; }
   .wordmark {
-    margin: 0; font-size: 112px; line-height: 0.85; font-weight: 900; letter-spacing: 0.02em;
-    color: #3a2016; text-shadow: 4px 4px 0 #ffcf5c, 8px 8px 0 rgba(58, 32, 22, 0.16);
+    margin: 0; font-size: 92px; line-height: 0.82; font-weight: 900; letter-spacing: 0.03em;
+    color: #33231a; text-shadow: 5px 5px 0 var(--gold), 10px 10px 0 rgba(51, 35, 26, 0.14);
   }
-  .wordmark span { color: var(--hot); }
-  .tagline { margin: 12px 0 0; font-size: 25px; font-weight: 900; letter-spacing: 0.02em; color: #7a3b1e; }
-  .blurb { max-width: 720px; margin: 10px 0 16px; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
-  .counts { display: flex; gap: 11px; flex-wrap: wrap; }
-  .count { flex: 1 1 132px; padding: 9px 12px 10px; border: 2px solid var(--line); border-radius: 9px; background: var(--paper); }
-  .count b { display: block; font-size: 38px; line-height: 1; font-weight: 900; color: #8a3d1e; }
-  .count span { font-size: 10px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-soft); }
+  .wordmark i { font-style: normal; color: var(--coral); }
+  .tagline { margin: 0 0 12px; font-size: 24px; font-weight: 900; color: #8a3a1b; letter-spacing: 0.01em; }
+  .blurb { margin: 13px 0 15px; max-width: 700px; font-size: 14px; line-height: 1.5; color: var(--ink-dim); }
+  .blurb b { color: var(--ink); }
+
+  .counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .count { padding: 8px 12px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper-2); }
+  .count b { display: block; font-size: 33px; line-height: 1; font-weight: 900; color: #8a3a1b; }
+  .count span { font-size: 9px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
+
   .keyrows {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 24px; margin-top: 14px; font-size: 13px; color: var(--ink-soft);
+    gap: 3px 26px; margin-top: 13px; font-size: 13px; color: var(--ink-dim);
   }
   .keyrows b { color: var(--ink); }
-  .lossline { margin-top: 12px; padding: 7px 12px; border-left: 4px solid var(--hot); background: #fbe6c9; font-size: 12px; font-weight: 700; color: #7a3b1e; }
-  .startbtn {
-    pointer-events: auto; display: inline-flex; align-items: center; gap: 10px;
-    margin-top: 16px; padding: 13px 30px; border: 3px solid #8c3a18; border-radius: 10px;
-    background: linear-gradient(180deg, #ffc955, #f68a3c); color: #401b10;
-    font-family: inherit; font-size: 21px; font-weight: 900; letter-spacing: 0.08em;
-    cursor: pointer; box-shadow: 0 6px 0 #8c3a18, inset 0 1px 0 #ffe9ad;
-  }
-  .startbtn:active { transform: translateY(3px); box-shadow: 0 3px 0 #8c3a18; }
-  .title-foot { display: flex; justify-content: space-between; gap: 16px; margin-top: 11px; font-size: 12px; font-weight: 700; color: #7a4a30; }
 
-  .upgrade-card { width: min(1010px, 95vw); padding: 24px 28px 20px; }
-  .upgrade-card h2 { margin: 0; font-size: 40px; font-weight: 900; letter-spacing: 0.02em; }
-  .upgrade-card p.sub { margin: 4px 0 15px; font-size: 14px; color: var(--ink-soft); }
-  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .lossline {
+    margin-top: 12px; padding: 7px 12px; border-left: 5px solid var(--coral);
+    background: #fbe4c4; font-size: 12px; font-weight: 700; line-height: 1.4; color: #7b3a1d;
+  }
+  .cta {
+    pointer-events: auto; display: inline-flex; align-items: center; gap: 10px;
+    margin-top: 15px; padding: 12px 30px;
+    border: 3px solid #8b3816; border-radius: 9px;
+    background: linear-gradient(180deg, #ffcb55, #f68a3c);
+    color: #3d1a0e; font-family: inherit; font-size: 20px; font-weight: 900; letter-spacing: 0.08em;
+    cursor: pointer; box-shadow: 0 6px 0 #8b3816, inset 0 1px 0 #ffeab0;
+  }
+  .cta:hover { filter: brightness(1.04); }
+  .cta:active { transform: translateY(3px); box-shadow: 0 3px 0 #8b3816; }
+  .title-foot { display: flex; justify-content: space-between; gap: 18px; margin-top: 10px; font-size: 12px; font-weight: 700; color: #7d5136; }
+
+  .upgrade-card { width: min(1020px, 96vw); padding: 22px 26px 18px; }
+  .upgrade-card h2 { margin: 0; font-size: 38px; font-weight: 900; }
+  .upgrade-card h2 span { color: var(--coral); }
+  .upgrade-card .sub { margin: 3px 0 14px; font-size: 14px; color: var(--ink-dim); }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
   .ucard {
-    pointer-events: auto; padding: 13px 15px 14px; text-align: left; cursor: pointer;
-    border: 2px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink);
-    font-family: inherit; box-shadow: 0 5px 0 rgba(58, 32, 22, 0.17);
+    pointer-events: auto; padding: 12px 14px 13px; text-align: left; cursor: pointer;
+    border: 2px solid var(--line); border-radius: 9px;
+    background: var(--paper-2); color: var(--ink); font-family: inherit;
+    box-shadow: 0 5px 0 rgba(51, 35, 26, 0.16);
     transition: transform 90ms, box-shadow 90ms, border-color 90ms;
   }
-  .ucard:hover { transform: translateY(-3px); border-color: var(--hot); box-shadow: 0 8px 0 rgba(58, 32, 22, 0.2); }
-  .ucard:disabled { cursor: not-allowed; opacity: 0.55; filter: grayscale(0.5); }
-  .ucard .fam { font-size: 10px; font-weight: 800; letter-spacing: 0.18em; color: var(--teal); }
-  .ucard .ico { font-size: 22px; margin-top: 2px; }
-  .ucard h3 { margin: 2px 0 6px; font-size: 22px; font-weight: 900; }
-  .ucard .num { font-size: 13px; font-weight: 800; color: #8a3d1e; }
-  .ucard .desc { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--ink-soft); }
-  .ucard .set { margin-top: 9px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; color: var(--good); }
-  .ucard .set.off { color: var(--ink-soft); opacity: 0.75; }
-  .upgrade-foot { display: flex; justify-content: space-between; margin-top: 12px; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+  .ucard:hover { transform: translateY(-3px); border-color: var(--coral); box-shadow: 0 8px 0 rgba(51, 35, 26, 0.2); }
+  .ucard:disabled { cursor: not-allowed; opacity: 0.55; filter: grayscale(0.45); }
+  .ucard .fam { font-size: 10px; font-weight: 800; letter-spacing: 0.16em; color: var(--teal); }
+  .ucard .ico { font-size: 20px; line-height: 1.2; margin-top: 2px; color: var(--coral); }
+  .ucard h3 { margin: 1px 0 6px; font-size: 21px; font-weight: 900; }
+  .ucard .num { font-size: 13px; font-weight: 800; color: #8a3a1b; }
+  .ucard .desc { margin-top: 6px; font-size: 12px; line-height: 1.45; color: var(--ink-dim); }
+  .ucard .set { margin-top: 9px; font-size: 11px; font-weight: 800; color: var(--green); }
+  .ucard .set.off { color: var(--ink-dim); opacity: 0.8; font-weight: 700; }
+  .upgrade-foot { display: flex; justify-content: space-between; margin-top: 11px; font-size: 12px; font-weight: 700; color: var(--ink-dim); }
 
   .debrief-card {
-    display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 26px;
-    width: min(1030px, 95vw); padding: 24px 30px;
+    display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 24px;
+    width: min(1040px, 96vw); padding: 22px 28px;
   }
   .grade-wrap { text-align: center; }
-  .grade { font-size: 146px; line-height: 0.9; font-weight: 900; color: #b8461c; text-shadow: 3px 3px 0 #ffcf5c; }
-  .grade.s { color: var(--good); }
-  .outcome { margin-top: 4px; font-size: 25px; font-weight: 900; }
-  .reason { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--ink-soft); }
-  .bigscore { margin-top: 10px; font-size: 56px; font-weight: 900; }
-  .bigscore small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.2em; color: var(--ink-soft); }
-  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; text-align: left; }
-  .stat { padding: 7px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper); }
-  .stat b { display: block; font-size: 22px; font-weight: 900; }
-  .stat span { font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-soft); }
+  .grade { font-size: 140px; line-height: 0.88; font-weight: 900; color: #b8421a; text-shadow: 3px 3px 0 var(--gold); }
+  .grade.s { color: var(--green); }
+  .outcome { margin-top: 3px; font-size: 24px; font-weight: 900; }
+  .reason { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--ink-dim); }
+  .bigscore { margin-top: 9px; font-size: 54px; font-weight: 900; line-height: 1; }
+  .bigscore small { display: block; margin-bottom: 1px; font-size: 9px; font-weight: 800; letter-spacing: 0.2em; color: var(--ink-dim); }
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 13px; text-align: left; }
+  .stat { padding: 6px 10px 7px; border: 2px solid var(--line); border-radius: 7px; background: var(--paper-2); }
+  .stat b { display: block; font-size: 21px; font-weight: 900; }
+  .stat span { font-size: 9px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-dim); }
   .chart-wrap { display: flex; flex-direction: column; min-width: 0; }
   .chart-wrap h3 { margin: 0; font-size: 18px; font-weight: 900; }
-  .chart-wrap p { margin: 2px 0 8px; font-size: 12px; color: var(--ink-soft); }
-  #heightChart { display: block; width: 100%; height: 250px; border: 2px solid var(--line); border-radius: 9px; background: var(--paper); }
-  .debrief-actions { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
-  .debrief-actions .startbtn { margin-top: 0; padding: 10px 22px; font-size: 18px; }
-  .rankline { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+  .chart-wrap > p { margin: 2px 0 8px; font-size: 12px; color: var(--ink-dim); }
+  #heightChart { display: block; width: 100%; height: auto; max-height: 252px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper-2); }
+  .debrief-actions { display: flex; align-items: center; gap: 14px; margin-top: 11px; }
+  .debrief-actions .cta { margin-top: 0; padding: 9px 22px; font-size: 17px; }
+  .rankline { font-size: 12px; font-weight: 700; color: var(--ink-dim); }
 
-  #pauseScreen .title-card { width: min(430px, 90vw); text-align: center; }
-  #pauseScreen h2 { margin: 8px 0; font-size: 42px; }
+  #pauseScreen .title-card { width: min(420px, 90vw); text-align: center; }
+  #pauseScreen h2 { margin: 8px 0; font-size: 40px; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <canvas id="game" aria-label="TILT: a floating voxel island you build on while it tilts"></canvas>
+  <canvas id="game" aria-label="TILT: a floating voxel island that tilts as you build on it"></canvas>
 </div>
 
 <div id="ui">
+  <!-- in-play HUD -->
   <div id="hud" class="hidden">
-    <div id="goalPanel" class="panel">
-      <div class="label">Goal</div>
-      <div class="value" id="goalValue">Reach the ring</div>
-      <div id="heightRow"><span id="heightValue">0</span> / 40 blocks up</div>
+    <div id="goalPanel" class="plate">
+      <div class="cap">Goal</div>
+      <div id="goalValue">Reach the ring</div>
+      <div id="heightRow"><span id="heightValue">0</span><span class="of">/ 40 blocks up</span></div>
     </div>
 
-    <div id="sunPanel" class="panel">
+    <div id="sunPanel" class="plate">
       <div id="dayTag">Day 1 · sunrise</div>
-      <div class="value" id="clockValue">08:00</div>
+      <div id="clockValue" class="num">08:00</div>
       <div id="sunTrack"><div id="sunFill"></div><div id="sunIcon"></div></div>
     </div>
 
-    <div id="scorePanel" class="panel">
-      <div class="label">Score</div>
-      <div class="value" id="scoreValue">0</div>
+    <div id="scorePanel" class="plate">
+      <div class="cap">Score</div>
+      <div id="scoreValue" class="num">0</div>
     </div>
 
-    <div id="tiltPanel" class="panel">
-      <div class="label"><span>Tilt</span><span id="tiltSide">LEVEL</span></div>
+    <div id="tiltPanel" class="plate">
+      <div class="cap"><span>Tilt</span><span id="tiltSide">LEVEL</span></div>
       <canvas id="tiltCanvas" width="460" height="264"></canvas>
     </div>
 
-    <div id="hotbar" class="panel"></div>
+    <div id="hotbar" class="plate"></div>
     <div id="crosshair"></div>
     <div id="banners"></div>
     <div id="toast"></div>
   </div>
 
+  <!-- title -->
   <div id="titleScreen" class="screen hidden">
-    <div class="title-card panel">
-      <h1 class="wordmark">TILT<span>.</span></h1>
-      <div class="tagline">Balance the Island</div>
+    <div class="title-card plate">
+      <div class="brand">
+        <h1 class="wordmark">TILT<i>.</i></h1>
+        <p class="tagline">Balance the Island</p>
+      </div>
       <p class="blurb">
-        A voxel island floats over a sea of clouds. Every block has weight, so every block you place
-        pulls the whole island toward it. Stack your way up to the glowing sky-anchor — and keep the
-        island under 40&deg; while you do it.
+        One small island drifts above a sea of clouds. <b>Every block has weight</b>, and the
+        island leans toward whatever you add, so a tower is also a balancing act. Climb to the
+        glowing sky-anchor forty blocks up without tipping the whole thing over.
       </p>
       <div class="counts">
         <div class="count"><b>7</b><span>block types</span></div>
@@ -264,35 +300,37 @@
         <div class="count"><b>40</b><span>blocks to the ring</span></div>
       </div>
       <div class="keyrows">
-        <span><b>WASD</b> walk &middot; <b>Mouse</b> look</span>
+        <span><b>WASD</b> walk &middot; <b>mouse</b> look</span>
         <span><b>Space</b> jump &middot; <b>Shift</b> sprint</span>
         <span><b>Left click</b> break a block</span>
         <span><b>Right click</b> place a block</span>
-        <span><b>1&ndash;7</b> choose a block</span>
-        <span><b>Esc</b> pause the island</span>
+        <span><b>1&ndash;7</b> pick a block</span>
+        <span><b>Esc</b> pause</span>
       </div>
       <div class="lossline" id="lossLine"></div>
-      <button class="startbtn" id="beginBtn">BEGIN THE BUILD &rarr;</button>
+      <button class="cta" id="beginBtn" type="button">BEGIN THE BUILD &rarr;</button>
       <div class="title-foot">
         <span id="bestLine">No island built yet</span>
-        <span>One day = 8 minutes &middot; touch the ring to win</span>
+        <span>One day is 8 minutes &middot; touch the ring to win &middot; 40 blocks up</span>
       </div>
     </div>
   </div>
 
+  <!-- daybreak upgrade -->
   <div id="upgradeScreen" class="screen hidden">
-    <div class="upgrade-card panel">
-      <h2>Daybreak</h2>
-      <p class="sub">The sun clears the cloud sea. Take one island upgrade — the numbers are exact and the cost comes out of your score.</p>
+    <div class="upgrade-card plate">
+      <h2>Daybreak<span>.</span></h2>
+      <p class="sub">The sun clears the cloud sea. Take one island upgrade: each number is exact, and any cost comes straight out of your score.</p>
       <div class="cards" id="upgradeCards"></div>
       <div class="upgrade-foot"><span id="upgradeMeta">Pick one to keep building</span><span id="upgradeScore">Score 0</span></div>
     </div>
   </div>
 
+  <!-- debrief -->
   <div id="debriefScreen" class="screen hidden">
-    <div class="debrief-card panel">
+    <div class="debrief-card plate">
       <div class="grade-wrap">
-        <div class="label">Debrief</div>
+        <div class="cap">Debrief</div>
         <div class="grade" id="gradeValue">C</div>
         <div class="outcome" id="outcomeValue">Island lost</div>
         <div class="reason" id="reasonValue"></div>
@@ -306,21 +344,22 @@
       </div>
       <div class="chart-wrap">
         <h3>Height over time</h3>
-        <p>How high you stood, sampled every two seconds. The sky-anchor hangs at 40 blocks.</p>
+        <p>The height you stood at, sampled every two seconds. The sky-anchor hangs at 40 blocks.</p>
         <canvas id="heightChart" width="1200" height="500"></canvas>
         <div class="debrief-actions">
-          <button class="startbtn" id="againBtn">BUILD AGAIN &rarr;</button>
+          <button class="cta" id="againBtn" type="button">BUILD AGAIN &rarr;</button>
           <span class="rankline" id="debriefMeta"></span>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- pause -->
   <div id="pauseScreen" class="screen hidden">
-    <div class="title-card panel">
-      <div class="label">Paused</div>
+    <div class="title-card plate">
+      <div class="cap">Paused</div>
       <h2>The island waits.</h2>
-      <p class="blurb">Click anywhere, or press Escape, to go back to balancing.</p>
+      <p class="blurb">Click anywhere, or press Escape, to carry on balancing.</p>
     </div>
   </div>
 </div>

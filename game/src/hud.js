@@ -5,6 +5,8 @@ import { BLOCKS, HOTBAR } from './blockWeights.js';
 import { RING } from './config.js';
 import { createTiltMeter } from './tiltMeter.js';
 
+// The HUD prints height as "n / 40" using the same RING constant the win check uses, so the title
+// screen and the goal plate can never disagree about how far up the sky-anchor hangs.
 const BLOCKS_UP = RING;
 
 function stamp(seconds) {
@@ -45,6 +47,8 @@ export function createHud(root) {
 
   function update(run) {
     const climbed = Math.max(0, Math.round(run.height));
+    // A player standing on the tower can be a hair above the ring's height; clamp so "41 / 40"
+    // never appears before the touch registers.
     el.height.textContent = String(Math.min(BLOCKS_UP, climbed));
     el.score.textContent = String(Math.round(run.score));
     el.clock.textContent = stamp(run.remaining);

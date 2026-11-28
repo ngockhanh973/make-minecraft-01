@@ -2,6 +2,8 @@
 // have the island's moment, which it leans toward. Balloons are negative weight pushing a side back
 // up, anchor chains shave degrees off the lean, and every kilo beyond the lift's capacity lets the
 // island ride a little lower in the sky.
+// The lean eases toward its target instead of snapping, so a heavy placement reads as the island
+// slowly giving way rather than a jump cut.
 import { BLOCKS } from './blockWeights.js';
 import { LIFT, PLAYER, TILT } from './config.js';
 
@@ -99,6 +101,7 @@ export function createBalance(world) {
     return Math.min(1, Math.max(0, (state.load - state.rest) / LIFT.capacity));
   }
 
+  /** Back to a fresh, level island before a run: no moments, no chains, full lift. */
   function reset() {
     state.angle = 0;
     state.target = 0;

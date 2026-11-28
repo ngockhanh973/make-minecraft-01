@@ -1,69 +1,74 @@
-// Dev-only: open each staged TILT scene in headless Chrome, print any console or page error, and
-// write the four JPEG stills the hand-in wants. The page's own ?shot=... scenes do the staging, so
-// nothing here touches game state. `node serve.ts` first, then `node tools/shoot.mjs`.
+// Development helper: renders the four staged TILT scenes in headless Chrome and saves them under
+// screenshots/. Every scene is selected by the page's own ?shot= query, so this script never pokes
+// at game internals — it only opens a page, waits for window.__shotReady, and takes the picture.
 //
-// Override the defaults with CHROME_PATH (browser binary) and BASE_URL (server origin).
+//   1. terminal one:  node serve.ts
+//   2. terminal two:  node tools/shoot.mjs
+//
+// Both CHROME_PATH and BASE_URL can be pointed elsewhere if Chrome lives in a different place or
+// the server was started with --port.
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, statSync } from 'node:fs';
 
-const CHROME = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const BASE = process.env.BASE_URL ?? 'http://localhost:8080';
+const chromePath = process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const origin = process.env.BASE_URL ?? 'http://localhost:8080';
 
-// Name -> staged query. The name decides the filename, so the cover is always 1-play.jpg.
-const scenes = [
-  ['play', 'screenshots/1-play.jpg'],
-  ['title', 'screenshots/2-title.jpg'],
-  ['upgrade', 'screenshots/3-upgrade.jpg'],
-  ['end', 'screenshots/4-debrief.jpg'],
+// The page query, the file it lands in. 1-play.jpg sorts first, so it is the cover.
+const PLATES = [
+  { scene: 'play', file: 'screenshots/1-play.jpg' },
+  { scene: 'title', file: 'screenshots/2-title.jpg' },
+  { scene: 'upgrade', file: 'screenshots/3-upgrade.jpg' },
+  { scene: 'end', file: 'screenshots/4-debrief.jpg' },
 ];
 
-const CAP_BYTES = 256 * 1024;
+// make.fun allows 262144 bytes per still; aim a little under it.
+const BYTE_LIMIT = 250 * 1024;
 
 mkdirSync('screenshots', { recursive: true });
 
 const browser = await puppeteer.launch({
-  executablePath: CHROME,
+  executablePath: chromePath,
   headless: 'new',
-  args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--hide-scrollbars'],
-  // 1280x720: the long edge is at the cap and the short edge is well over 480.
+  // SwiftShader gives WebGL without a display; 1280x720 keeps the long edge at the cap and the
+  // short edge (720) comfortably above the 480 floor.
+  args: ['--no-sandbox', '--hide-scrollbars', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   defaultViewport: { width: 1280, height: 720, deviceScaleFactor: 1 },
 });
 
-let failed = false;
+let bad = false;
 
-for (const [shot, file] of scenes) {
+for (const plate of PLATES) {
   const page = await browser.newPage();
-  const errors = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'error' || msg.type() === 'warning') errors.push(`${msg.type()}: ${msg.text()}`);
+  const trouble = [];
+  page.on('pageerror', (error) => trouble.push(`page error: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') {
+      trouble.push(`${message.type()}: ${message.text()}`);
+    }
   });
-  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
-  page.on('requestfailed', (req) => errors.push(`requestfailed: ${req.url()} ${req.failure()?.errorText}`));
+  page.on('requestfailed', (request) => trouble.push(`request failed: ${request.url()}`));
 
-  await page.goto(`${BASE}/?shot=${shot}`, { waitUntil: 'load' });
+  await page.goto(`${origin}/?shot=${plate.scene}`, { waitUntil: 'load', timeout: 30000 });
   try {
     await page.waitForFunction('window.__shotReady === true', { timeout: 20000 });
   } catch {
-    errors.push('timed out waiting for __shotReady');
+    trouble.push('window.__shotReady never appeared');
   }
-  // One more beat so the dust sprites and the HUD's first paint are on screen.
-  await new Promise((resolve) => setTimeout(resolve, 350));
-  await page.screenshot({ path: file, type: 'jpeg', quality: 88 });
+  // A short settle so sprites, the tilt dial's first draw and the web font are all on screen.
+  await new Promise((done) => setTimeout(done, 400));
+  await page.screenshot({ path: plate.file, type: 'jpeg', quality: 90, optimizeForSpeed: false });
 
-  const bytes = statSync(file).size;
-  console.log(`${shot.padEnd(8)} -> ${file}  ${(bytes / 1024).toFixed(0)} KiB`);
-  if (bytes > CAP_BYTES) {
-    failed = true;
-    console.log(`  too large: ${bytes} bytes (cap ${CAP_BYTES})`);
+  const size = statSync(plate.file).size;
+  console.log(`${plate.scene.padEnd(8)} ${plate.file}  ${(size / 1024).toFixed(0)} KiB`);
+  if (size > BYTE_LIMIT) {
+    bad = true;
+    console.log(`  over the 256 KiB cap`);
   }
-  if (errors.length) {
-    failed = true;
-    console.log(errors.map((line) => `  ${line}`).join('\n'));
-  } else {
-    console.log('  no console or page errors');
-  }
+  for (const line of trouble) console.log(`  ${line}`);
+  if (!trouble.length) console.log('  clean console');
+  bad ||= trouble.length > 0;
   await page.close();
 }
 
 await browser.close();
-if (failed) process.exitCode = 1;
+if (bad) process.exitCode = 1;

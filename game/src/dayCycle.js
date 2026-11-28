@@ -1,6 +1,8 @@
 // The sun and the clock. A day is eight minutes long: the sun rises out of the cloud sea with the
 // first build, crosses the warm sky, and when it sets the run is over. A daybreak upgrade can buy
 // more daylight. The phase names drive the HUD's day tag.
+// remaining() is the number the HUD counts down; addTime() extends the day without moving the sun
+// backwards, so an Extra Sunlight card simply stretches the arc.
 import { DAY } from './config.js';
 
 const FOG_DAY = 0xffae74;
@@ -43,6 +45,7 @@ export function createDayCycle(view) {
     return state;
   }
 
+  /** Extend the day by `seconds`, keeping the sun where it is on the arc. */
   function addTime(seconds) {
     state.duration += seconds;
     state.bought += seconds;

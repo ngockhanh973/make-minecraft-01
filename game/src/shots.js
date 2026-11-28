@@ -24,10 +24,15 @@ function playScene(game) {
   document.getElementById('hud').classList.remove('hidden');
   run.slot = 3;
 
-  // The tower: slate to the top, one anchor in it for mass, a balloon to fight it, crystals up high.
-  for (let y = 1; y <= 13; y += 1) world.set(0, y, 0, y >= 11 ? CRYSTAL : SLATE);
-  world.set(0, 3, 0, ANCHOR);
-  world.set(0, 7, 0, BALLOON);
+  // The tower is deliberately crooked: it steps east every fourth course, so even before the island
+  // leans the spiral reads as a thing being pushed off balance. Slate body, an anchor for mass, a
+  // balloon fighting it, and crystal courses near the crown.
+  for (let y = 1; y <= 15; y += 1) {
+    const step = Math.floor(y / 4);
+    world.set(step, y, 0, y >= 12 ? CRYSTAL : y === 5 ? ANCHOR : y === 9 ? BALLOON : SLATE);
+  }
+  world.set(3, 16, 0, CRYSTAL);
+  world.set(2, 17, 0, EMBER);
 
   // A heavy slate-and-dune pier eastward, which is what makes the whole island lean that way.
   for (let x = 3; x <= 8; x += 1) {
@@ -35,34 +40,35 @@ function playScene(game) {
       world.set(x, 1, z, (x + z) % 3 === 0 ? DUNE : SLATE);
     }
   }
-  // A tower top that leans with the island rather than standing plumb.
-  world.set(1, 14, 0, CRYSTAL);
-  world.set(2, 15, 0, EMBER);
-  for (const [x, z] of [[4, 3], [6, -3], [-4, 4]]) world.set(x, 1, z, TURF);
+  for (const [x, z] of [[4, 3], [6, -4], [-4, 4], [-6, -2]]) world.set(x, 1, z, TURF);
 
   view.markDirty();
   balance.recompute(0, 0);
-  balance.state.angle = Math.sign(balance.state.target || 1) * 19;
-  balance.state.peak = 19;
+  balance.state.angle = Math.sign(balance.state.target || 1) * 21;
+  balance.state.peak = 21;
   view.applyTilt(balance.state.angle, balance.state.dirX, balance.state.dirZ, 0);
 
   // A Dune on the near rim, caught halfway over the edge with a dust trail behind it: the block that
   // let go, in the air against the cloud sea, is the twist in one picture.
   world.set(5, 1, 6, DUNE);
   world.set(6, 1, 6, DUNE);
+  world.set(7, 1, 2, DUNE);
   view.markDirty();
-  slider.stageSlide(DUNE, { x: 6, y: 1, z: 6 }, { x: 8.2, y: -2.4, z: 6.4 }, 0.4);
-  slider.dustBurst(5.8, 1.3, 6.3, 14);
-  slider.dustBurst(6.6, 1.3, 6.3, 18);
-  slider.dustBurst(7.3, 1.8, 6.3, 16);
-  slider.dustBurst(7.9, 0.8, 6.3, 12);
+  slider.stageSlide(DUNE, { x: 6, y: 1, z: 6 }, { x: 9.4, y: -3.2, z: 6.6 }, 0.45);
+  slider.stageSlide(DUNE, { x: 7, y: 1, z: 2 }, { x: 10.2, y: -2.6, z: 2.4 }, 0.3);
+  slider.dustBurst(5.6, 1.4, 6.3, 18);
+  slider.dustBurst(6.4, 1.6, 6.3, 22);
+  slider.dustBurst(7.2, 1.9, 6.3, 20);
+  slider.dustBurst(8.0, 1.1, 6.4, 16);
+  slider.dustBurst(7.6, 1.5, 2.4, 18);
+  slider.dustBurst(8.6, 1.0, 2.4, 14);
 
   run.score = 742;
   run.placed = 63;
   run.broken = 21;
-  run.maxTilt = 18;
-  run.height = 15;
-  run.maxHeight = 15;
+  run.maxTilt = 21;
+  run.height = 17;
+  run.maxHeight = 17;
   run.tilt = balance.state.angle;
   run.tiltDirX = balance.state.dirX;
   run.tiltDirZ = balance.state.dirZ;
@@ -72,14 +78,14 @@ function playScene(game) {
   run.remaining = game.day.remaining();
   run.phase = game.day.state.phase;
   run.progress = game.day.state.progress;
-  game.banners.ambient('STEADY', 'soft');
+  game.banners.ambient('');
   game.banners.event('SLIDING!', 'hot', 8);
-  game.banners.event('BALANCED! +50', 'good', 8);
   game.hud.update(run);
 
-  view.camera.fov = 90;
+  // A low wide angle: the whole island, the crooked tower and the ring at 40 all in one frame.
+  view.camera.fov = 76;
   view.camera.updateProjectionMatrix();
-  aimCamera(view.camera, [22, 7, 26], [12, 15, -2]);
+  aimCamera(view.camera, [31, 11, 31], [-14, 21, 0]);
 }
 
 function titleScene(game) {
@@ -89,8 +95,11 @@ function titleScene(game) {
   clearScreens(game);
   document.getElementById('hud').classList.add('hidden');
   game.screens.title.show(game.run.best);
-  // The card sits low and left of the island, so the title still floats over the real world.
-  aimCamera(game.view.camera, [26, 13, 24], [-9, 21, 0]);
+  // The card sits left of centre and the camera is aimed left of the island, so the full island and
+  // its ring drift into the right-hand space beside the title.
+  game.view.camera.fov = 58;
+  game.view.camera.updateProjectionMatrix();
+  aimCamera(game.view.camera, [28, 12, 30], [-27, 17, 0]);
 }
 
 function upgradeScene(game) {

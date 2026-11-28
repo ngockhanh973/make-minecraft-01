@@ -1,6 +1,8 @@
 // The one island's block grid, in island-local space: a block at (x,y,z) fills that unit cube and
 // the walking surface on top of the world is y = 1. The island is a hand-cut disc of turf over a
 // slate crust, with two low mounds and three ember outcrops off-centre so it never starts level.
+// generate() is deterministic: the same island comes back every run, which is what makes the
+// balancing puzzle learnable rather than random.
 import { AIR, EMBER, SLATE, TURF } from './blockWeights.js';
 import { ISLAND } from './config.js';
 
@@ -13,6 +15,7 @@ export function createWorld() {
   const get = (x, y, z) => cells.get(cellKey(x, y, z)) ?? AIR;
   const has = (x, y, z) => cells.has(cellKey(x, y, z));
 
+  /** Write a cell, or clear it with AIR. Returns the id that was there before. */
   function set(x, y, z, id) {
     if (id === AIR) cells.delete(cellKey(x, y, z));
     else cells.set(cellKey(x, y, z), id);

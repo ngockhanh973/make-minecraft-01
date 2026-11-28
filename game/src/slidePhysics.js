@@ -1,6 +1,8 @@
 // The island's second opinion. Past 25 degrees of lean, every loose block wants to go downhill: it
 // skids one cell with a puff of dust, or tips over the rim and falls into the clouds. Anchors and the
 // slate crust hold no matter how steep it gets, which is what makes a heavy anchor worth its weight.
+// Pressure builds while the lean holds, so the first block goes at once and the rest follow in a
+// trickle rather than the whole rim emptying in one frame.
 import { AIR, BLOCKS } from './blockWeights.js';
 import { TILT } from './config.js';
 
@@ -41,6 +43,10 @@ export function createSlider(view, world) {
   }
 
   /** A loose cube that travels from one cell to another; `falling` ones also drop and spin. */
+  /**
+   * Fly one block mesh from cell `from` to cell `to`; `falling` ones drop, spin and are gone for
+   * good, while settled ones need a fresh look at the grid.
+   */
   function launch(id, from, to, falling) {
     const mesh = new THREE.Mesh(cube, view.materials[id]);
     mesh.position.set(from.x + 0.5, from.y + 0.5, from.z + 0.5);

@@ -1,6 +1,8 @@
 // The island's voice on screen: one standing banner that reflects how it is doing (STEADY, nothing,
 // a flashing TILT WARNING), short call-outs that pop and fade (BALANCED! +50, SLIDING!, CRYSTAL
 // +40), and a small cream toast for the minor things. It owns the lifetime of its own banners.
+// At most three call-outs share the screen, so a run of slides refreshes the line instead of
+// burying the tower under text.
 export function createBanners(host, toastEl) {
   const fresh = [];
   let standing = null;
@@ -51,6 +53,7 @@ export function createBanners(host, toastEl) {
     }
   }
 
+  /** Age every live call-out and the toast by `dt` seconds; the rules call this once per frame. */
   function update(dt) {
     for (let i = fresh.length - 1; i >= 0; i -= 1) {
       const item = fresh[i];

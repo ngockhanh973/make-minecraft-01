@@ -1,8 +1,10 @@
 // First-person input: pointer lock for looking, WASD to walk, Shift to sprint, Space to jump, digits
 // 1-7 for the hotbar, left click to break and right click to place. It records intent only; the game
 // asks for it once per step and the one-shot clicks are consumed on the way out.
+// Escape is reported as a one-shot pause request, so the page decides what pause means.
 import { HOTBAR } from './blockWeights.js';
 
+/** Radians of yaw or pitch per pixel of mouse movement. */
 const LOOK = 0.0024;
 const PITCH_LIMIT = 1.45;
 

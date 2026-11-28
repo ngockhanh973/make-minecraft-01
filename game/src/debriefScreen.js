@@ -1,8 +1,11 @@
 // The debrief that closes a run: a grade, the final score in big type, why it ended, the four stats
 // and a chart of how high the player stood across the day, with the ring's height marked. The chart
 // is painted from run.samples, which the rules module fills every two seconds.
+// Grades reward the score only; a win is graded against the 1500/1000/600 thresholds, a loss can
+// never do better than B, so the S is a real target rather than a participation trophy.
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
+/** S/A/B/C for a finished run: score decides, and a loss caps at B. */
 export function gradeOf(run) {
   if (run.won) {
     if (run.score >= 1500) return 'S';

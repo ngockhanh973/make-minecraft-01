@@ -1,6 +1,8 @@
 // The daybreak choice: one pick from three island upgrades, every number exact and every cost real.
 // A family taken a second time upgrades its effect and pays a set bonus, and the card says which
 // numbers you will get before you commit. Applying the pick is game.js's job.
+// Anchor Chain is the one card that can be unaffordable; it is disabled with the shortfall printed
+// rather than hidden, so the price of stability is always visible.
 
 export const FAMILIES = {
   balloon: {
@@ -47,6 +49,7 @@ function line(text, className) {
 export function createUpgradePicker(root, cardsEl, metaEl, scoreEl) {
   let pick = () => {};
 
+  /** Deal the three cards for `dawn`, naming the side the island is falling toward. */
   function show({ dawn, score, counts, side }) {
     cardsEl.textContent = '';
     metaEl.textContent = `Dawn ${dawn} · take one island upgrade`;

@@ -1,8 +1,13 @@
 // A straight walk through the block grid (the Amanatides–Woo traversal) from the eye along the look
 // vector. It gives back the first solid cell and the face it was entered through, which is what the
 // break and place actions need. Island-local space, like the grid itself.
+// The face points outward from the hit block, so placing is just cell + face.
 import { AIR } from './blockWeights.js';
 
+/**
+ * Walk from `origin` along `dir` for at most `reach` blocks and report the first solid cell.
+ * Returns null when the ray leaves the grid without meeting a block.
+ */
 export function pickCell(world, origin, dir, reach) {
   let x = Math.floor(origin.x);
   let y = Math.floor(origin.y);

@@ -1,6 +1,7 @@
 // The three.js half of TILT: the sunset dome, the cloud sea, the sun, the seven block materials and
 // one merged mesh per block type, an aim outline, and the camera rig that leans with the island.
 // Faces that touch another block are never emitted, so the island's inside costs nothing to draw.
+// The island group, not the camera, carries the lean: the sky stays level while the ground tips.
 import { AIR, HOTBAR } from './blockWeights.js';
 import { COLOURS, LIFT, PLAYER, RING } from './config.js';
 import { makeBlockMaterials, makeCloudTexture, makeMoteTexture, makeSkyTexture, makeSunTexture } from './textures.js';
@@ -144,7 +145,10 @@ export function createIslandView(canvas) {
   const point = new THREE.Vector3();
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  /** Lean the island about its middle so the (dirX, 0, dirZ) side goes down. */
+  /**
+   * Lean the island about its middle so the (dirX, 0, dirZ) side goes down. `altitude` is applied to
+   * the whole group, which is how a heavy island visibly sinks toward the cloud line.
+   */
   function applyTilt(angleDeg, dirX, dirZ, altitude) {
     axis.set(dirZ, 0, -dirX);
     if (axis.lengthSq() < 1e-4) axis.set(0, 0, 1);

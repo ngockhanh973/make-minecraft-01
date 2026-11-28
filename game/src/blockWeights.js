@@ -1,7 +1,9 @@
 // The seven blocks of TILT. Weight is the whole twist: a heavy block on the east side of the middle
 // pulls that side down, a balloon is negative weight and pushes its side up. Slips/grips decide what
 // rides downhill once the island leans hard, and the colours are what the texture painter uses.
+// Order matters in one place only: HOTBAR at the bottom is the hotbar and key order, 1 through 7.
 
+/** Empty cell. The grid is dense, so every layer of the island is padded with this. */
 export const AIR = 0;
 
 const table = {

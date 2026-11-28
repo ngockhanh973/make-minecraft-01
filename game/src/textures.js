@@ -1,8 +1,10 @@
 // Every picture in TILT is drawn in code when the page loads: seven 16-pixel block faces, the sunset
 // dome behind the island, the teal cloud sea below it, the sun disc and the soft mote that dust and
 // the ring's halo share. Nothing is fetched; there are no image files in the project.
+// Keep it that way: the whole game is plain files, so a screenshot is the only binary in the repo.
 import { BLOCKS, HOTBAR } from './blockWeights.js';
 
+/** Pixel size of one painted block face. Nearest-neighbour filtering keeps the voxel look. */
 const TILE = 16;
 
 function canvasOf(w, h = w) {

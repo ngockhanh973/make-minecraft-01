@@ -30,11 +30,14 @@ export const LIFT = {
 
 /** One day of daylight, and when the second dawn (and second upgrade) arrives. */
 export const DAY = {
-  length: 480,
-  secondDawn: 240,
+  length: 480,      // eight minutes, which is the whole run unless a Sunlight card is taken
+  secondDawn: 240,  // the halfway card deal; game.js reads this, never a bare 240
 };
 
-/** The ring hangs this many blocks above the island's top face. Touching it wins. */
+/**
+ * The ring hangs this many blocks above the island's top face. Touching it wins, and the number is
+ * also the denominator the title screen and the HUD plate both print: "n / 40 blocks up".
+ */
 export const RING = 40;
 
 /** Body numbers for the first-person builder. */

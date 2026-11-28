@@ -1,6 +1,7 @@
 // The builder's body in island-local blocks: an upright box that walks the grid, steps up a single
 // ledge, jumps and falls. Gravity pulls straight down the island's own axis, which is exactly why a
-// leaning island becomes a slope you have to walk on. Feet sit at body.y.
+// leaning island becomes a slope you have to walk on. Feet sit at body.y, and the eye is PLAYER.eye
+// above them.
 import { AIR } from './blockWeights.js';
 import { PLAYER } from './config.js';
 
@@ -10,6 +11,7 @@ export function createPlayerBody(world) {
   const body = { x: 0.5, y: 1.001, z: 0.5, vx: 0, vy: 0, vz: 0, grounded: true };
   const state = { fell: false };
 
+  /** Put the builder back on the island's middle, standing on the turf, with no momentum. */
   function spawn() {
     body.x = 0.5;
     body.y = 1.001;

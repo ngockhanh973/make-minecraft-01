@@ -1,41 +1,75 @@
-// TILT — Balance the Island: the make.fun hand-in program (Node 22+, standard library only).
+// Hand-in for TILT — Balance the Island, a make.fun "Make Minecraft (with a twist!)" entry.
 //
-// The game itself is the static folder beside this file: game/index.html, its ES modules under
-// game/src/, the vendored three.js build in game/vendor/ and nothing else. It needs no build step
-// and makes no network request; `node serve.ts` puts it on http://localhost:8080 to play.
+// What gets submitted is the static game folder next to this file: game/index.html plus the ES
+// modules in game/src, with three.js vendored under game/vendor. There is no build step and the
+// page fetches nothing from the network. To play it locally, run `node serve.ts` and open
+// http://localhost:8080; to take the four stills, run `node tools/shoot.mjs`.
 //
-// Handing it in copies game/ and screenshots/ into the output directory and writes the dossier the
-// judge reads, using make.fun's vendored library. Four screenshots at most, a quarter of a megabyte
-// each, and the first by name is the cover. Outside the grader's container, MAKEFUN_OUTPUT_DIR
-// stands in for /output:
+// This program copies game/ and screenshots/ into the output directory and writes the dossier the
+// judge reads, using make.fun's vendored buildDossier. Its caps mirror the grader's: four stills of
+// at most 256 KiB each, under 1000 files and 48 MiB of game data, and no dossier path over 1000
+// bytes. The first screenshot by filename is the cover, which is why the stills start at 1-play.jpg.
+//
+// Locally, MAKEFUN_OUTPUT_DIR replaces the grader's /output:
 //
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const root = fileURLToPath(new URL('.', import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+// The dossier's limits, kept in one place so the numbers can be checked against the kit's gate.
+const DOSSIER_LIMITS = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
 
-const shots = join(here, 'screenshots');
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(shots)) cpSync(shots, join(out, 'screenshots'), { recursive: true });
+mkdirSync(outputDir, { recursive: true });
 
-// The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes, while the rest
-// refuse an entry the scorer would refuse anyway — more than four screenshots, a screenshot over
-// 256 KiB, over 993 files or 48 MiB of game files, or a game path over 1000 bytes.
-writeFileSync(
-  join(out, 'dossier.json'),
-  buildDossier(out, {
-    text_max_bytes: 163840,
-    screenshots: { max: 4, max_bytes: 262144 },
-    game_max_files: 993,
-    game_max_bytes: 50331648,
-    game_path_max_bytes: 1000,
-  }),
-);
+// game/ is copied whole: index.html, src/, vendor/ and nothing else.
+const gameOut = join(outputDir, 'game');
+mkdirSync(gameOut, { recursive: true });
+
+function copyTree(from: string, to: string): number {
+  let copied = 0;
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    const source = join(from, entry.name);
+    const target = join(to, entry.name);
+    if (entry.isDirectory()) {
+      mkdirSync(target, { recursive: true });
+      copied += copyTree(source, target);
+    } else if (entry.isFile()) {
+      copyFileSync(source, target);
+      copied += 1;
+    }
+  }
+  return copied;
+}
+
+const gameFiles = copyTree(join(root, 'game'), gameOut);
+
+// Screenshots are flat files beside this script; the first by name becomes the cover.
+const shotsOut = join(outputDir, 'screenshots');
+mkdirSync(shotsOut, { recursive: true });
+let shotFiles = 0;
+const shotsDir = join(root, 'screenshots');
+if (existsSync(shotsDir)) {
+  for (const entry of readdirSync(shotsDir, { withFileTypes: true })) {
+    if (entry.isFile()) {
+      copyFileSync(join(shotsDir, entry.name), join(shotsOut, entry.name));
+      shotFiles += 1;
+    }
+  }
+}
+
+const dossier = buildDossier(outputDir, DOSSIER_LIMITS);
+writeFileSync(join(outputDir, 'dossier.json'), dossier);
+
+console.log(`TILT: ${gameFiles} game files and ${shotFiles} screenshot(s) copied to ${outputDir}`);

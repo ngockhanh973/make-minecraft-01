@@ -1,6 +1,8 @@
 // The title card: the name, the one-breath rules, the four counted numbers, the controls, the ways
 // to lose in words, the best run so far and the start button. It never owns game state; the rules
 // module tells it what the best run is and listens for the begin click.
+// The four counts (7 / 3 / 1 / 40) live in game/index.html; this module only fills the best line and
+// the loss line, so the title and the HUD agree about the forty-block climb.
 export function createTitleScreen(root) {
   const bestLine = root.querySelector('#bestLine');
   const lossLine = root.querySelector('#lossLine');
@@ -9,6 +11,7 @@ export function createTitleScreen(root) {
 
   beginBtn.addEventListener('click', () => begin());
 
+  /** Reveal the card and fill in the record of the best run so far (score, and a time if won). */
   function show(best) {
     const record = best ?? { score: 0, time: '' };
     if (!record.score && !record.time) {

@@ -3,7 +3,7 @@
 // the block under the crosshair, then decides whether the ring was touched, the island capsized, the
 // island sank or the sun set. The run object is the single source the HUD and debrief read.
 import { ANCHOR, AIR, BLOCKS, CRYSTAL, HOTBAR, pointsFor } from './blockWeights.js';
-import { LIFT, PLAYER, POINTS, RING, TILT } from './config.js';
+import { DAY, LIFT, PLAYER, POINTS, RING, TILT } from './config.js';
 import { pickCell } from './voxelRay.js';
 
 export const MODE = {
@@ -341,7 +341,7 @@ export function createGame(parts) {
       return;
     }
 
-    if (!tookSecondDawn && day.state.time >= 240) {
+    if (!tookSecondDawn && day.state.time >= DAY.secondDawn) {
       tookSecondDawn = true;
       offerUpgrade(2);
       firstPersonCamera();

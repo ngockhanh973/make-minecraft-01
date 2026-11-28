@@ -1,8 +1,10 @@
 // The tilt dial, drawn large on its own canvas so the angle is readable at a glance: a half-round
 // scale from -40 to +40, the calm/slip/capsize bands, a needle, the number in the middle, and a
 // compass arrow that turns with the camera to point at the downhill side of the island.
+// The bands come from config.TILT, so the teal/orange/red thresholds match the slide and loss rules.
 import { TILT } from './config.js';
 
+/** Dial canvas size, kept in step with the HUD's #tiltCanvas attributes. */
 const W = 460;
 const H = 264;
 const CX = W / 2;

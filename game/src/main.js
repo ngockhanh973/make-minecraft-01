@@ -1,6 +1,8 @@
 // Boot. Builds the island and every system once, hands them to the rules, then advances the world in
 // fixed 1/60 s steps and paints a frame. Pause and restart are wired here because they are about the
 // page (pointer lock, overlays), not about the island. ?shot=title|play|upgrade|end stages a still.
+// Losing the pointer (Escape, alt-tab, another window) always pauses, so the island never keeps
+// leaning while nobody is looking.
 import { createBalance } from './islandBalance.js';
 import { createDayCycle } from './dayCycle.js';
 import { createDebriefScreen } from './debriefScreen.js';
@@ -18,6 +20,7 @@ import { createWorld } from './voxelWorld.js';
 import { stageShot } from './shots.js';
 
 const STEP = 1 / 60;
+/** Longest frame the loop will make up; a tab that slept for a minute does not fast-forward the sun. */
 const MAX_FRAME = 0.08;
 
 const canvas = document.getElementById('game');

@@ -1,103 +1,120 @@
 # TILT — Balance the Island
 
-[![Make Minecraft with a twist — entry](https://make.fun/badge/make-minecraft-01.svg)](https://make.fun)
-[![Live rank](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/rank.svg)](https://make.fun)
-[![Live reward](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/reward.svg)](https://make.fun)
+[![Make Minecraft with a twist — make-minecraft-01 entry](https://make.fun/badge/make-minecraft-01.svg)](https://make.fun)
+[![Live rank in make-minecraft-01](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/rank.svg)](https://make.fun)
+[![Live reward in make-minecraft-01](https://make.fun/badge/make-minecraft-01/ngockhanh973/make-minecraft-01/reward.svg)](https://make.fun)
 
-A voxel build-'em-up where **building is balancing**. A small island floats over a sea of clouds.
-Every block you place has weight, and the island leans toward whatever you add. Your job is to
-stack a tower from the island up to the glowing sky-anchor forty blocks overhead before the sun
-goes down — without tipping the whole thing into the clouds.
+A voxel island floats above a sea of clouds, and every block has weight. Put one down and the
+whole island leans toward it. Your tower and your counterweight are the same pile of blocks, so
+**building is balancing**: climb to the sky-anchor ring forty blocks up and touch it before the
+sun goes down, without tipping the island past 40° or sinking it into the clouds.
 
-![The island leaning at 19° with a Dune sliding off the rim](screenshots/1-play.jpg)
+![The island leaning 21° east, a crooked tower, and a Dune sliding off the rim](screenshots/1-play.jpg)
 
-## Play it
+## Running it
 
 ```bash
-node serve.ts            # serves game/ at http://localhost:8080
+node serve.ts          # http://localhost:8080
 ```
 
-Then open <http://localhost:8080> in a desktop browser (mouse and keyboard). No build step and no
-network requests: three.js is vendored in `game/vendor/` and every texture is painted in code.
+Open that address in a desktop browser. Nothing to build, nothing to install for play: three.js
+sits in `game/vendor/`, and every texture is painted at runtime on a canvas. The four stills in
+`screenshots/` come from the page's own staged scenes, taken with headless Chrome:
+
+```bash
+node tools/shoot.mjs   # needs serve.ts running, and Chrome
+```
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
 | `WASD` | walk |
-| Mouse | look |
+| Mouse | look (click the canvas to capture the pointer) |
 | `Space` | jump |
 | `Shift` | sprint |
 | Left click | break the block under the crosshair |
 | Right click | place the selected block |
-| `1`–`7` | choose a block |
-| `Esc` | pause / release the mouse |
+| `1`–`7` | select a block |
+| `Esc` | pause |
 
-## The rules
+## The twist: the island is the budget
 
-- **Win:** touch the sky-anchor ring hanging 40 blocks above the island's middle.
-- **Lose three ways:** capsize past 40° of tilt, sink below the cloud line, or let the sun set
-  before the ring. One day is eight minutes.
-- **The island leans toward its weight.** Slate and Anchor pull hard, Balloon is *negative*
-  weight and lifts the side it is tied to, Crystal is nearly weightless and scores extra when
-  placed high, Dune and Balloon slide once the lean passes 25°.
-- Pieces that come off the rim or skid downhill are worth points, but they are also the island
-  telling you it is about to go.
-- **Daybreak:** at the first sunrise, and again after four minutes, take one of three island
-  upgrades. Taking the same family twice pays a set bonus.
+The island's weight is summed into a moment about its middle, and the lean follows that moment.
+A tower built on one side tips the island that way; an Anchor on the other side pulls it back.
+Past 25° of lean the loose blocks let go and skid downhill, which is the island warning you that
+the next heavy block may be the last.
 
-| Block | Weight | What it does |
+| Block | Weight | Behaviour |
 | --- | --- | --- |
-| Turf | 1.0 | cheap filler, the island's own top |
-| Slate | 1.6 | solid structure, never slips |
-| Dune | 0.7 | light and loose: slides downhill past 25° |
-| Balloon | −0.75 | lifts its side; +20 score, but it slips |
-| Anchor | 4.2 | very heavy, grips, and can hold a lean down |
-| Crystal | 0.25 | +15 score, +30 more when placed at 10 blocks or higher |
+| Turf | 1.0 | the island's own top, cheap filler |
+| Slate | 1.6 | structural, never slips |
+| Dune | 0.7 | light and loose: skids downhill past 25° |
+| Balloon | −0.75 | negative weight: lifts its side, but slips |
+| Anchor | 4.2 | very heavy, grips, holds a lean down |
+| Crystal | 0.25 | nearly weightless, scores more when placed high |
 | Ember | 2.4 | hot, heavy trim |
 
-![Title card](screenshots/2-title.jpg)
+## Winning and losing
 
-## Upgrade cards
+- **Win:** touch the ring hanging 40 blocks above the island's middle.
+- **Lose:** capsize past 40° of tilt, sink below the cloud line, or let the sun set. One day of
+  daylight lasts eight minutes.
+- Height is shown as `n / 40` in the goal plate, so the ring is always the same number away.
 
-| Card | First pick | Second pick (set bonus) |
+## Daybreak upgrades
+
+At sunrise — the start of the run and again after four minutes — the game pauses and deals three
+cards. Numbers and costs are printed on the card before you commit:
+
+| Card | First pick | Second pick |
 | --- | --- | --- |
-| Balloon Cluster | +30% lift on the leaning side, −10 score | +60% lift on that side |
-| Anchor Chain | lean −5° immediately, −100 score | lean −8° immediately |
+| Balloon Cluster | +30% lift on the falling side, −10 score | +60% lift on that side |
+| Anchor Chain | takes 5° of lean off now, −100 score | takes 8° off now |
 | Extra Sunlight | +2:00 on the clock, free | +3:30 on the clock |
 
-![Daybreak upgrade cards](screenshots/3-upgrade.jpg)
+Taking the same family twice pays the set bonus, and the card says so before you pick it.
 
-## Scoring
+![The three daybreak cards, with the set bonus showing on the second Balloon Cluster](screenshots/3-upgrade.jpg)
 
-Ten points for placing a block, plus the block's own value; +30 for a crystal placed high;
-+50 for a placement that pulls the island back toward level; +5 per block that slides; +250 for
-reaching the ring. Anchor Chains are paid for out of the score.
+## Scoring and the debrief
 
-The debrief grades the run S/A/B/C, shows the final score, the blocks placed and broken, the
-maximum tilt, and a chart of how high you stood across the day.
+Placing a block is 10 points plus the block's value; a Crystal at 10 blocks or higher pays 30
+more; a placement that pulls the island back toward level pays 50; every block that slides pays 5;
+touching the ring pays 250. Upgrade costs come out of the score.
 
-![Debrief with grade, score and height chart](screenshots/4-debrief.jpg)
+The debrief grades the run S/A/B/C, shows the final score, blocks placed and broken, the maximum
+tilt, time on the island, and a height-over-time chart with the 40-block ring line drawn across it.
 
-## Under the hood
+![The debrief card: grade A, final score, and the height chart](screenshots/4-debrief.jpg)
 
-- `game/src/game.js` — the rules of a run: modes, the win and loss checks, scoring, upgrades.
-- `game/src/islandBalance.js` — weight becomes a moment, a moment becomes a lean.
-- `game/src/slidePhysics.js` — loose blocks skid and fall past 25°.
-- `game/src/islandView.js`, `textures.js`, `skyAnchor.js`, `dayCycle.js` — the three.js scene,
-  the painted textures, the ring and the sun.
-- `game/src/hud.js`, `tiltMeter.js`, `hudFeedback.js`, `titleScreen.js`, `upgradeCards.js`,
-  `debriefScreen.js` — everything you read on screen.
-- `game/src/shots.js` — the four staged stills behind `?shot=play|title|upgrade|end`.
+![Title screen with the counted rules](screenshots/2-title.jpg)
 
-Hand it in with:
+## Where the code lives
+
+| File | Job |
+| --- | --- |
+| `game/src/voxelWorld.js` | the block grid: generate, get, set, clear, each |
+| `game/src/blockWeights.js` | the seven blocks, their weight, slip, grip and points |
+| `game/src/islandBalance.js` | weight → moment → lean → lift altitude |
+| `game/src/slidePhysics.js` | loose blocks skidding and falling past 25° |
+| `game/src/tiltMeter.js` | the big dial: scale, bands, needle, downhill arrow |
+| `game/src/game.js` | one run: modes, win and loss checks, scoring, upgrades |
+| `game/src/main.js` | boot, pointer lock, fixed 1/60 s loop |
+| `game/src/shots.js` | the four `?shot=` stills |
+
+Other modules draw the scene (`islandView`, `textures`, `skyAnchor`, `dayCycle`), the body and
+input (`playerBody`, `playerControls`, `voxelRay`), or the screens (`hud`, `hudFeedback`,
+`titleScreen`, `upgradeCards`, `debriefScreen`). Tuning lives in `game/src/config.js`.
+
+## Hand-in
 
 ```bash
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
 
-which copies `game/` and `screenshots/` to the output directory and writes `dossier.json`.
+Copies `game/` and `screenshots/` to the output directory and writes `dossier.json` there.
 
 ## Licence
 
-MIT. See `LICENSE`.
+MIT — see `LICENSE`.
