@@ -40,6 +40,12 @@ export const DAY = {
  */
 export const RING = 40;
 
+/**
+ * Radius of the cloud sea disc, and of the horizon ring that marks its rim. Both use this number, so
+ * the sea's edge and the bright horizon line land on exactly the same circle.
+ */
+export const SEA_RADIUS = 430;
+
 /** Body numbers for the first-person builder. */
 export const PLAYER = {
   width: 0.62,

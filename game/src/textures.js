@@ -148,8 +148,14 @@ export function makeBlockMaterials(THREE) {
   return out;
 }
 
-/** The seven photographed faces and the equirectangular sky, resolved next to this module. */
-const seamUrl = (name) => new URL(`../assets/seamless/${name.toLowerCase()}.png`, import.meta.url).href;
+/**
+ * A block face's pictures, best first: the seamless tile, then the single-shot render, then the
+ * small SVG-derived one. The first file that loads wins; the painted face holds the fort if none do.
+ */
+const blockUrls = (name) => {
+  const file = name.toLowerCase();
+  return ['seamless', 'chatgpt', 'svg'].map((set) => new URL(`../assets/${set}/${file}.png`, import.meta.url).href);
+};
 const SKYBOX_URL = new URL('../assets/skybox-golden-hour.png', import.meta.url).href;
 
 /** Load one picture; a missing file resolves to null so the painted face stays in place. */
@@ -157,6 +163,15 @@ function loadPicture(THREE, url) {
   return new Promise((resolve) => {
     new THREE.TextureLoader().load(url, resolve, undefined, () => resolve(null));
   });
+}
+
+/** The first picture in the list that exists, or null when the whole chain is missing. */
+async function loadFirstPicture(THREE, urls) {
+  for (const url of urls) {
+    const picture = await loadPicture(THREE, url);
+    if (picture) return picture;
+  }
+  return null;
 }
 
 /** Shared sampling rules: repeatable, sRGB, mipmapped, softened with a little anisotropy. */
@@ -178,7 +193,7 @@ function prepareTexture(THREE, texture) {
 export function loadBlockTextures(THREE, materials) {
   const jobs = HOTBAR.map(async (id) => {
     const block = BLOCKS[id];
-    const picture = await loadPicture(THREE, seamUrl(block.name));
+    const picture = await loadFirstPicture(THREE, blockUrls(block.name));
     if (!picture) return false;
     prepareTexture(THREE, picture);
     const material = materials[id];

@@ -101,7 +101,7 @@ tilt, time on the island, and a height-over-time chart with the 40-block ring li
 
 ![The debrief card: grade A, final score, and the height chart](screenshots/4-debrief.jpg)
 
-![Title screen with the counted rules](screenshots/2-title.jpg)
+![Title screen with the weight, tilt, ring and sunset rules](screenshots/2-title.jpg)
 
 ## Where the code lives
 

@@ -6,7 +6,7 @@
 //   (c) a ghost level plane at the height the island started at, staying dead flat,
 //   (d) a clean horizon line where the flat cloud sea meets the sky.
 // The camera's half-roll is islandView's job; this module only draws the references.
-import { LIFT, RING } from './config.js';
+import { LIFT, RING, SEA_RADIUS } from './config.js';
 import { makeBeamTexture, makeLevelGridTexture } from './textures.js';
 
 /** The level plane is drawn this far above the island's original floor, so it never z-fights. */
@@ -135,7 +135,7 @@ export function createWorldGuides(view) {
 
   // ---------- (d) the flat cloud horizon ----------
   const horizon = new THREE.Mesh(
-    new THREE.CylinderGeometry(430, 430, 1.3, 128, 1, true),
+    new THREE.CylinderGeometry(SEA_RADIUS, SEA_RADIUS, 1.3, 128, 1, true),
     new THREE.MeshBasicMaterial({
       color: 0xffeccb,
       transparent: true,
@@ -147,6 +147,8 @@ export function createWorldGuides(view) {
     }),
   );
   horizon.position.y = LIFT.cloudLine - 1.5;
+  // After the sea disc, so the bright rim sits on top of the water's edge rather than z-fighting it.
+  horizon.renderOrder = 2;
   root.add(horizon);
 
   // Points handed out to the labels each frame (world space, reused, never mutated by the caller).

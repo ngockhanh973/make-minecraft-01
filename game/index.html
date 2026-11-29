@@ -97,6 +97,7 @@
     width: 310px; padding: 9px 12px 6px;
   }
   #tiltPanel .cap { display: flex; justify-content: space-between; align-items: baseline; }
+  #tiltPanel .cap b { font-size: 10px; font-weight: 900; color: var(--coral); }
   #tiltSide { color: var(--coral); letter-spacing: 0.12em; }
   #tiltCanvas { display: block; width: 280px; height: 161px; margin: 2px auto 0; }
 
@@ -105,13 +106,16 @@
     display: flex; gap: 5px; padding: 6px;
   }
   .slot {
-    position: relative; width: 70px; height: 62px;
+    position: relative; width: 72px; height: 74px;
     display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-    padding-bottom: 5px; border: 2px solid var(--line); border-radius: 7px;
+    padding-bottom: 4px; border: 2px solid var(--line); border-radius: 7px;
     background: var(--paper-2); font-size: 10px; font-weight: 800; color: var(--ink-dim);
   }
   .slot .key { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 900; color: var(--ink); opacity: 0.55; }
-  .slot .swatch { width: 24px; height: 24px; margin: 4px 0 3px; border: 1px solid rgba(51, 35, 26, 0.35); border-radius: 3px; }
+  .slot .swatch { width: 22px; height: 22px; margin: 4px 0 2px; border: 1px solid rgba(51, 35, 26, 0.35); border-radius: 3px; }
+  /* Each block's weight, in kg, so a hotbar slot is a unit of ballast before it is a colour. */
+  .slot .mass { margin-top: 1px; font-size: 9px; font-weight: 800; letter-spacing: -0.01em; color: var(--teal); font-variant-numeric: tabular-nums; }
+  .slot .mass.lift { color: #a34b2a; }
   .slot.active { border-color: var(--coral); background: #fff0cd; box-shadow: 0 0 0 2px rgba(226, 83, 42, 0.28); }
 
   #crosshair { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; opacity: 0.92; }
@@ -272,13 +276,13 @@
   <!-- in-play HUD -->
   <div id="hud" class="hidden">
     <div id="goalPanel" class="plate">
-      <div class="cap">Goal</div>
+      <div class="cap">Ring</div>
       <div id="goalValue">Reach the ring</div>
-      <div id="heightRow"><span id="heightValue">0</span><span class="of">/ 40 blocks up</span></div>
+      <div id="heightRow"><span class="cap">Height</span><span id="heightValue">0</span><span class="of">/ 40 blocks up</span></div>
     </div>
 
     <div id="sunPanel" class="plate">
-      <div id="dayTag">Day 1 · sunrise</div>
+      <div id="dayTag">Sunset · day 1</div>
       <div id="clockValue" class="num">08:00</div>
       <div id="sunTrack"><div id="sunFill"></div><div id="sunIcon"></div></div>
     </div>
@@ -289,7 +293,7 @@
     </div>
 
     <div id="tiltPanel" class="plate">
-      <div class="cap"><span>Tilt</span><span id="tiltSide">LEVEL</span></div>
+      <div class="cap"><span>Tilt <b id="tiltDegrees">0&deg;</b></span><span id="tiltSide">LEVEL</span></div>
       <canvas id="tiltCanvas" width="460" height="264"></canvas>
     </div>
 
@@ -315,10 +319,10 @@
         never moves: the island does, and the ghost block shows you the lean before you commit.
       </p>
       <div class="counts">
-        <div class="count"><b>7</b><span>block types</span></div>
-        <div class="count"><b>3</b><span>ways to lose</span></div>
-        <div class="count"><b>1</b><span>island</span></div>
-        <div class="count"><b>40</b><span>blocks to the ring</span></div>
+        <div class="count"><b>42 t</b><span>weight &middot; the anchor</span></div>
+        <div class="count"><b>40&deg;</b><span>tilt &middot; capsizes</span></div>
+        <div class="count"><b>40</b><span>ring &middot; blocks up</span></div>
+        <div class="count"><b>8:00</b><span>sunset &middot; daylight</span></div>
       </div>
       <div class="keyrows">
         <span><b>WASD</b> walk &middot; <b>mouse</b> look</span>

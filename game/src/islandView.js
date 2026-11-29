@@ -3,7 +3,7 @@
 // Faces that touch another block are never emitted, so the island's inside costs nothing to draw.
 // The island group, not the camera, carries the lean: the sky stays level while the ground tips.
 import { AIR, HOTBAR } from './blockWeights.js';
-import { COLOURS, LIFT, PLAYER, RING } from './config.js';
+import { COLOURS, LIFT, PLAYER, RING, SEA_RADIUS } from './config.js';
 import { loadBlockTextures, loadSkybox, makeBlockMaterials, makeCloudTexture, makeMoteTexture, makeSkyTexture, makeSunTexture } from './textures.js';
 
 // Each face: its normal, and its four corners in counter-clockwise order seen from outside.
@@ -67,12 +67,16 @@ export function createIslandView(canvas) {
   );
   scene.add(sky);
 
+  // The sea is a disc whose rim is exactly the horizon ring's radius (see worldGuides): the two
+  // edges land on the same line, so the horizon reads as one crisp cut instead of a band. Fog stays
+  // off it or the far rim would turn the dusk colour and leave a stripe before the ring.
   const clouds = new THREE.Mesh(
-    new THREE.PlaneGeometry(900, 900),
-    new THREE.MeshBasicMaterial({ map: makeCloudTexture(THREE), fog: true, depthWrite: false }),
+    new THREE.CircleGeometry(SEA_RADIUS, 128),
+    new THREE.MeshBasicMaterial({ map: makeCloudTexture(THREE), fog: false, depthWrite: false }),
   );
   clouds.rotation.x = -Math.PI / 2;
   clouds.position.y = LIFT.cloudLine - 1.5;
+  clouds.renderOrder = 1;
   scene.add(clouds);
 
   const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeSunTexture(THREE), fog: false, depthWrite: false, transparent: true }));

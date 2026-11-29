@@ -14,6 +14,15 @@ function stamp(seconds) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/**
+ * One block's weight in kg, on the same scale as the ghost's [42t] label: one weight unit is ten
+ * tonnes. A minus is lift, because a balloon pulls its side up instead of down.
+ */
+function mass(weight) {
+  const kg = Math.round(Math.abs(weight) * 10000).toLocaleString('en-US');
+  return `${weight < 0 ? '−' : ''}${kg} kg`;
+}
+
 export function createHud(root) {
   const el = {
     height: root.querySelector('#heightValue'),
@@ -25,6 +34,7 @@ export function createHud(root) {
     hotbar: root.querySelector('#hotbar'),
     goal: root.querySelector('#goalValue'),
     side: root.querySelector('#tiltSide'),
+    tiltDegrees: root.querySelector('#tiltDegrees'),
   };
   const meter = createTiltMeter(root.querySelector('#tiltCanvas'));
 
@@ -40,7 +50,10 @@ export function createHud(root) {
     swatch.style.background = block.base;
     const name = document.createElement('span');
     name.textContent = block.name;
-    slot.append(key, swatch, name);
+    const kg = document.createElement('span');
+    kg.className = `mass${block.weight < 0 ? ' lift' : ''}`;
+    kg.textContent = mass(block.weight);
+    slot.append(key, swatch, name, kg);
     el.hotbar.appendChild(slot);
     return slot;
   });
@@ -52,7 +65,7 @@ export function createHud(root) {
     el.height.textContent = String(Math.min(BLOCKS_UP, climbed));
     el.score.textContent = String(Math.round(run.score));
     el.clock.textContent = stamp(run.remaining);
-    el.day.textContent = `Day ${run.dawn} · ${run.phase}`;
+    el.day.textContent = `Sunset · day ${run.dawn}`;
     const progress = Math.min(1, Math.max(0, run.progress));
     el.sunFill.style.width = `${progress * 100}%`;
     el.sunIcon.style.left = `${progress * 100}%`;
@@ -65,6 +78,7 @@ export function createHud(root) {
       else side = run.tiltDirZ > 0 ? 'FALLS SOUTH' : 'FALLS NORTH';
     }
     el.side.textContent = side;
+    el.tiltDegrees.textContent = `${Math.round(Math.abs(run.tilt))}°`;
 
     slots.forEach((slot, index) => slot.classList.toggle('active', index === run.slot));
     meter.draw(run.tilt, run.tiltDirX, run.tiltDirZ, run.camYaw);
