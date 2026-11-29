@@ -45,20 +45,29 @@ export function createWorldChips(root) {
       previewEl.classList.add('hidden');
       return;
     }
-    const key = `${info.name}|${info.from.toFixed(1)}|${info.to.toFixed(1)}|${info.tone}`;
+    const key = `${info.name}|${info.from.toFixed(1)}|${info.to.toFixed(1)}|${info.tone}|${info.counter}`;
     if (key === previewKey) return;
     previewKey = key;
 
     const sign = info.delta < 0 ? '−' : '+';
     const verdict = info.tone === 'good' ? 'STABILIZE!' : info.tone === 'bad' ? 'TIP OVER!' : 'NO CHANGE';
-    const unit = info.lift ? 'lift' : 't';
 
     previewEl.className = `chip preview ${info.tone}`;
     previewEl.innerHTML = '';
     const big = document.createElement('b');
-    big.textContent = `${info.from.toFixed(1)}° → ${info.to.toFixed(1)}°`;
     const small = document.createElement('span');
-    small.textContent = `${info.name} [${info.weight}${unit}] · ${sign}${Math.abs(info.delta).toFixed(1)}° ${verdict}`;
+
+    if (info.counter) {
+      // Holding an anchor or a balloon: the tilt you will get, then exactly how much the block
+      // pulls back (or lifts) and by how many degrees. Both numbers read before the right click.
+      const kg = info.kg.toLocaleString('en-US');
+      big.textContent = `→ ${info.to.toFixed(1)}°`;
+      small.textContent = `COUNTERWEIGHT ${info.lift ? '+' : '−'}${kg} kg${info.lift ? ' LIFT' : ''} → ${sign}${Math.abs(info.delta).toFixed(1)}°`;
+    } else {
+      const unit = info.lift ? 'lift' : 't';
+      big.textContent = `${info.from.toFixed(1)}° → ${info.to.toFixed(1)}°`;
+      small.textContent = `${info.name} [${info.weight}${unit}] · ${sign}${Math.abs(info.delta).toFixed(1)}° ${verdict}`;
+    }
     previewEl.append(big, small);
   }
 

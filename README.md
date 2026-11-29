@@ -11,8 +11,8 @@ whole island leans toward it. Your tower and your counterweight are the same pil
 **building is balancing**: climb to the sky-anchor ring forty blocks up and touch it before the
 sun goes down, without tipping the island past 40° or sinking it into the clouds.
 
-![The island leaning at golden hour: the gold plumb line dead vertical, the level plane cutting
-through the tilted deck, a ghost Anchor on the high side promising 27.8° → 25.4°, and a Dune
+![The island leaning 25° at golden hour: the gold plumb line dead vertical, a finished 40-block
+crystal tower reaching for the sky-anchor, the TILT dial in the red-harbour band, and a Dune
 sliding off the heavy rim](screenshots/1-play.jpg)
 
 ## Running it
@@ -54,9 +54,11 @@ plumb laser dropped from the sky-anchor, a glowing orb hanging on the plumb line
 load's centre of mass with its live angle, and a ghost level plane at the height the island started
 at. The camera rolls half of the island's lean (capped at 20°), so the cloud horizon tips too.
 
-Aim a block and a translucent ghost shows where it lands, with the lean before and after it —
-`ANCHOR [42t] 27.8° → 25.4° · −2.4° STABILIZE!` in green when it pulls the island back, red when it
-tips it further. The sign that the island is about to go is the high side: put weight there.
+Aim a block and a translucent ghost shows where it lands, with the lean before and after it in
+green when it pulls the island back and red when it tips it further. Hold an Anchor or a Balloon
+and the label switches to the counterweight promise — `→ 22.3°` for the lean after the placement,
+and `COUNTERWEIGHT −42,000 kg → −2.3°` for exactly how much it pulls back. The sign that the island
+is about to go is the high side: put weight there.
 
 | Block | Weight | Behaviour |
 | --- | --- | --- |
@@ -96,10 +98,15 @@ Placing a block is 10 points plus the block's value; a Crystal at 10 blocks or h
 more; a placement that pulls the island back toward level pays 50; every block that slides pays 5;
 touching the ring pays 250. Upgrade costs come out of the score.
 
-The debrief grades the run S/A/B/C, shows the final score, blocks placed and broken, the maximum
-tilt, time on the island, and a height-over-time chart with the 40-block ring line drawn across it.
+The debrief grades five parts of the run separately — height reached (`n/40`), biggest tilt, time
+left at the end, blocks placed and counterweight moves — and prints a grade beside each one. The
+weakest grade sets one concrete "Try next time" line. A tilt-over-time chart plots the lean against
+the 40° capsize line. A win adds three stars, the personal best height and fastest win, and a photo
+of the island touching the ring; each loss names its cause (capsized, sank, sunset) and explains it
+in one line.
 
-![The debrief card: grade A, final score, and the height chart](screenshots/4-debrief.jpg)
+![The debrief card: grade A with three stars, the five-row graded breakdown, the tilt-over-time
+chart and the photo of the ring touch](screenshots/4-debrief.jpg)
 
 ![Title screen with the weight, tilt, ring and sunset rules](screenshots/2-title.jpg)
 

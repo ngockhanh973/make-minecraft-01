@@ -22,9 +22,12 @@ function loadBest() {
   try {
     const raw = window.localStorage.getItem(BEST_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed.score === 'number' ? parsed : { score: 0, time: '' };
+    if (parsed && typeof parsed.score === 'number') {
+      return { score: parsed.score, time: parsed.time ?? '', height: parsed.height ?? 0 };
+    }
+    return { score: 0, time: '', height: 0 };
   } catch {
-    return { score: 0, time: '' };
+    return { score: 0, time: '', height: 0 };
   }
 }
 
@@ -54,8 +57,11 @@ export function createGame(parts) {
     won: false,
     score: 0,
     reason: '',
+    cause: '',
     placed: 0,
     broken: 0,
+    counterweights: 0,
+    photo: null,
     height: 0,
     maxHeight: 0,
     elapsed: 0,
@@ -91,15 +97,18 @@ export function createGame(parts) {
       won: false,
       score: 0,
       reason: '',
+      cause: '',
       placed: 0,
       broken: 0,
+      counterweights: 0,
+      photo: null,
       height: 0,
       maxHeight: 0,
       elapsed: 0,
       maxTilt: 0,
       dawn: 1,
       upgradeCounts: { balloon: 0, anchor: 0, sun: 0 },
-      samples: [],
+      samples: [{ t: 0, h: 0, d: 0 }],
       slot: 0,
       tilt: 0,
       tiltDirX: 1,
@@ -199,16 +208,44 @@ export function createGame(parts) {
     offerUpgrade(1);
   }
 
-  function finish(won, reason) {
+  /** A small JPEG of the live frame, for the win screen's picture of the ring touch. */
+  function snapshot() {
+    try {
+      const source = view.renderer.domElement;
+      const width = 560;
+      const height = Math.max(1, Math.round((width * source.height) / source.width));
+      const shot = document.createElement('canvas');
+      shot.width = width;
+      shot.height = height;
+      shot.getContext('2d').drawImage(source, 0, 0, width, height);
+      return shot.toDataURL('image/jpeg', 0.82);
+    } catch {
+      return null;
+    }
+  }
+
+  function finish(won, reason, cause) {
     run.won = won;
     run.mode = won ? MODE.won : MODE.lost;
     run.reason = reason;
+    run.cause = cause;
     run.elapsed = day.state.time;
     if (won) run.score += POINTS.ring;
-    run.samples.push({ t: run.elapsed, h: Math.min(RING, run.maxHeight) });
+    run.samples.push({ t: run.elapsed, h: Math.min(RING, run.maxHeight), d: Math.abs(balance.state.angle) });
     run.maxTilt = Math.max(run.maxTilt, Math.abs(balance.state.angle));
 
+    // The picture on the win screen: frame the island, the tower and the ring before the card covers it.
+    if (won) {
+      view.camera.fov = 72;
+      view.camera.updateProjectionMatrix();
+      view.aim([12, 16, 30], [0, 19, 0]);
+      view.syncCamera();
+      view.render();
+      run.photo = snapshot();
+    }
+
     if (run.score > run.best.score) run.best = { ...run.best, score: Math.round(run.score) };
+    if (run.maxHeight > (run.best.height ?? 0)) run.best = { ...run.best, height: Math.round(run.maxHeight) };
     if (won) {
       const previous = run.best.time ? secondsOf(run.best.time) : Infinity;
       if (run.elapsed < previous) run.best = { ...run.best, time: clockText(run.elapsed) };
@@ -252,6 +289,13 @@ export function createGame(parts) {
     run.score += pointsFor(id, y, POINTS);
     balance.recompute(player.body.x, player.body.z);
     const leanAfter = Math.abs(balance.state.target);
+
+    // A counterweight move is an anchor or balloon dropped on the high side that visibly pulls the
+    // lean back. The debrief counts exactly these, because they are the balancing skill of the game.
+    if ((id === ANCHOR || id === BALLOON) && leanBefore >= 2 && leanAfter <= leanBefore - 0.5) {
+      run.counterweights += 1;
+      banners.event(`COUNTERWEIGHT −${(leanBefore - leanAfter).toFixed(1)}°`, 'good', 1.4);
+    }
 
     if (id === CRYSTAL && y >= POINTS.crystalFrom) {
       banners.event(`CRYSTAL HIGH +${BLOCKS[id].highPoints}`, 'good', 1.5);
@@ -356,21 +400,21 @@ export function createGame(parts) {
     // Win: the eye reaches the ring, wherever the lean has carried it.
     const headWorld = view.toWorld(body.x, body.y + PLAYER.eye, body.z);
     if (anchor.touchesWorld(headWorld)) {
-      finish(true, 'You climbed to the sky-anchor and touched the ring.');
+      finish(true, 'You climbed to the sky-anchor and touched the ring.', 'ring');
       return;
     }
 
-    // The three ways to lose.
+    // The three ways to lose, each with its own cause for the debrief to name.
     if (Math.abs(run.tilt) > TILT.limit) {
-      finish(false, 'The island capsized past 40° and tipped you into the clouds.');
+      finish(false, 'The island capsized past 40° and tipped you into the clouds.', 'tilt');
       return;
     }
     if (balance.state.altitude <= LIFT.cloudLine + 1.5) {
-      finish(false, 'The island sank below the cloud line under its own weight.');
+      finish(false, 'The island sank below the cloud line under its own weight.', 'sink');
       return;
     }
     if (run.remaining <= 0) {
-      finish(false, 'The sun set before you reached the ring.');
+      finish(false, 'The sun set before you reached the ring.', 'time');
       return;
     }
 
@@ -387,7 +431,7 @@ export function createGame(parts) {
     sampleClock += dt;
     if (sampleClock >= 2) {
       sampleClock = 0;
-      run.samples.push({ t: run.elapsed, h: Math.min(RING, run.maxHeight) });
+      run.samples.push({ t: run.elapsed, h: Math.min(RING, run.maxHeight), d: Math.abs(run.tilt) });
     }
   }
 

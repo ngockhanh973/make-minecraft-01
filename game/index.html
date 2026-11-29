@@ -180,6 +180,8 @@
   #upgradeScreen, #debriefScreen, #pauseScreen { background: rgba(24, 26, 24, 0.55); }
 
   .title-card { width: min(790px, 62vw); padding: 24px 32px 20px; }
+  /* One sentence with the run's three numbers, printed before anything else on the card. */
+  .title-line { margin: 0 0 9px; font-size: 12px; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: #8a3a1b; }
   .brand { display: flex; align-items: flex-end; gap: 18px; }
   .wordmark {
     margin: 0; font-size: 92px; line-height: 0.82; font-weight: 900; letter-spacing: 0.03em;
@@ -241,27 +243,51 @@
   .upgrade-foot { display: flex; justify-content: space-between; margin-top: 11px; font-size: 12px; font-weight: 700; color: var(--ink-dim); }
 
   .debrief-card {
-    display: grid; grid-template-columns: 292px minmax(0, 1fr); gap: 24px;
-    width: min(1040px, 96vw); padding: 22px 28px;
+    display: grid; grid-template-columns: 248px minmax(0, 1fr) 370px; gap: 20px;
+    width: min(1180px, 97vw); max-height: 96vh; padding: 18px 24px;
   }
-  .grade-wrap { text-align: center; }
-  .grade { font-size: 140px; line-height: 0.88; font-weight: 900; color: #b8421a; text-shadow: 3px 3px 0 var(--gold); }
+  .grade-wrap { display: flex; flex-direction: column; text-align: center; }
+  .grade { font-size: 104px; line-height: 0.86; font-weight: 900; color: #b8421a; text-shadow: 3px 3px 0 var(--gold); }
   .grade.s { color: var(--green); }
-  .outcome { margin-top: 3px; font-size: 24px; font-weight: 900; }
-  .reason { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--ink-dim); }
-  .bigscore { margin-top: 9px; font-size: 54px; font-weight: 900; line-height: 1; }
+  .stars { display: flex; justify-content: center; gap: 5px; margin-top: 1px; font-size: 31px; line-height: 1; color: #dcc39c; }
+  .stars .star.on { color: #f0a51a; text-shadow: 0 2px 0 rgba(51, 35, 26, 0.2); }
+  .outcome { margin-top: 3px; font-size: 22px; font-weight: 900; }
+  .reason { margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--ink-dim); }
+  .bigscore { margin-top: 7px; font-size: 46px; font-weight: 900; line-height: 1; }
   .bigscore small { display: block; margin-bottom: 1px; font-size: 9px; font-weight: 800; letter-spacing: 0.2em; color: var(--ink-dim); }
-  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 13px; text-align: left; }
-  .stat { padding: 6px 10px 7px; border: 2px solid var(--line); border-radius: 7px; background: var(--paper-2); }
-  .stat b { display: block; font-size: 21px; font-weight: 900; }
-  .stat span { font-size: 9px; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-dim); }
+  .bestline { margin-top: auto; padding-top: 8px; border-top: 2px dashed var(--line); font-size: 11px; font-weight: 800; line-height: 1.4; color: #8a3a1b; }
+
+  .breakdown { display: flex; flex-direction: column; min-width: 0; }
+  .breakdown h3, .chart-wrap h3 { margin: 0; font-size: 17px; font-weight: 900; }
+  .breakdown > p, .chart-wrap > p { margin: 2px 0 7px; font-size: 11px; color: var(--ink-dim); }
+  .breakdown-list { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; }
+  .brow {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto 28px; align-items: center; gap: 10px;
+    padding: 6px 9px; border: 2px solid var(--line); border-radius: 7px; background: var(--paper-2);
+  }
+  .blabel { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); }
+  .bval { font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bgrade {
+    display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%;
+    font-style: normal; font-size: 14px; font-weight: 900; color: #fff;
+  }
+  .g-S, .g-A { background: #1f7a48; }
+  .g-B { background: #1d8383; }
+  .g-C { background: #c07d1c; }
+  .g-D { background: #c23a1c; }
+  .tipline {
+    margin-top: 9px; padding: 8px 11px; border-left: 5px solid var(--coral); border-radius: 0 6px 6px 0;
+    background: #fbe4c4; font-size: 12px; font-weight: 800; line-height: 1.45; color: #7b3a1d;
+  }
+
   .chart-wrap { display: flex; flex-direction: column; min-width: 0; }
-  .chart-wrap h3 { margin: 0; font-size: 18px; font-weight: 900; }
-  .chart-wrap > p { margin: 2px 0 8px; font-size: 12px; color: var(--ink-dim); }
-  #heightChart { display: block; width: 100%; height: auto; max-height: 252px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper-2); }
-  .debrief-actions { display: flex; align-items: center; gap: 14px; margin-top: 11px; }
-  .debrief-actions .cta { margin-top: 0; padding: 9px 22px; font-size: 17px; }
-  .rankline { font-size: 12px; font-weight: 700; color: var(--ink-dim); }
+  #tiltChart { display: block; width: 100%; height: auto; max-height: 176px; border: 2px solid var(--line); border-radius: 8px; background: var(--paper-2); }
+  .photo { margin: 8px 0 0; overflow: hidden; border: 2px solid var(--line); border-radius: 8px; background: #122a2b; }
+  .photo img { display: block; width: 100%; height: 112px; object-fit: cover; }
+  .photo figcaption { padding: 3px 8px 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; color: var(--ink-dim); background: var(--paper-2); }
+  .debrief-actions { display: flex; align-items: center; gap: 11px; margin-top: 9px; }
+  .debrief-actions .cta { margin-top: 0; padding: 8px 18px; font-size: 15px; }
+  .rankline { font-size: 11px; font-weight: 700; line-height: 1.35; color: var(--ink-dim); }
 
   #pauseScreen .title-card { width: min(420px, 90vw); text-align: center; }
   #pauseScreen h2 { margin: 8px 0; font-size: 40px; }
@@ -308,6 +334,7 @@
   <!-- title -->
   <div id="titleScreen" class="screen hidden">
     <div class="title-card plate">
+      <p class="title-line" id="titleLine">7 blocks &middot; ring 40 &middot; 8 minutes</p>
       <div class="brand">
         <h1 class="wordmark">TILT<i>.</i></h1>
         <p class="tagline">Balance the Island</p>
@@ -357,20 +384,28 @@
       <div class="grade-wrap">
         <div class="cap">Debrief</div>
         <div class="grade" id="gradeValue">C</div>
+        <div class="stars hidden" id="starRow"></div>
         <div class="outcome" id="outcomeValue">Island lost</div>
         <div class="reason" id="reasonValue"></div>
         <div class="bigscore"><small>Final score</small><span id="finalScore">0</span></div>
-        <div class="stats">
-          <div class="stat"><b id="statPlaced">0</b><span>blocks placed</span></div>
-          <div class="stat"><b id="statBroken">0</b><span>blocks broken</span></div>
-          <div class="stat"><b id="statTilt">0&deg;</b><span>max tilt</span></div>
-          <div class="stat"><b id="statTime">0:00</b><span>time on island</span></div>
-        </div>
+        <div class="bestline" id="bestValue">first run recorded</div>
       </div>
+
+      <div class="breakdown">
+        <h3>Run breakdown</h3>
+        <p>Five parts of the run, graded separately. The weakest one sets the tip below.</p>
+        <ul class="breakdown-list" id="breakdownList"></ul>
+        <div class="tipline" id="tipValue"></div>
+      </div>
+
       <div class="chart-wrap">
-        <h3>Height over time</h3>
-        <p>The height you stood at, sampled every two seconds. The sky-anchor hangs at 40 blocks.</p>
-        <canvas id="heightChart" width="1200" height="500"></canvas>
+        <h3>Tilt over time</h3>
+        <p>Degrees of lean across the run; the island capsizes past 40&deg;.</p>
+        <canvas id="tiltChart" width="1200" height="470"></canvas>
+        <figure class="photo hidden" id="photoWrap">
+          <img id="resultPhoto" alt="The island at the moment the sky-anchor ring was touched">
+          <figcaption id="photoCaption"></figcaption>
+        </figure>
         <div class="debrief-actions">
           <button class="cta" id="againBtn" type="button">BUILD AGAIN &rarr;</button>
           <span class="rankline" id="debriefMeta"></span>

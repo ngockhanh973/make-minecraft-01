@@ -2,21 +2,21 @@
   {
     "name": "1-play.jpg",
     "query": "?shot=play",
-    "scene": "Mid-build on a leaning island: about 20 degrees of tilt, a slanted tower with a crystal crown, a loose Dune caught sliding off the downhill rim with dust behind it, the tilt dial reading the lean and the sky-anchor ring glowing overhead"
+    "scene": "Mid-run on a leaning island: 25 degrees of tilt, height 40/40 and 1:12 left on the clock, a finished crystal tower reaching the sky-anchor ring, a loose Dune caught sliding off the downhill rim with dust behind it, the TILT gauge reading 25 degrees, and the counterweight ghost label promising the lean after an Anchor is placed"
   },
   {
     "name": "2-title.jpg",
     "query": "?shot=title",
-    "scene": "Title screen over the real floating island: TILT, Balance the Island, the four rules panels WEIGHT 42 t / TILT 40° / RING 40 / SUNSET 8:00, the controls and a start button"
+    "scene": "Title screen over the real floating island: the one-line summary 7 blocks, ring 40, 8 minutes, TILT, Balance the Island, the four rules panels WEIGHT 42 t / TILT 40 / RING 40 / SUNSET 8:00, the controls, the record of the same run (best score 1180, best height 40/40, fastest win 6:48) and a start button"
   },
   {
     "name": "3-upgrade.jpg",
     "query": "?shot=upgrade",
-    "scene": "Daybreak pick-one-of-three: Balloon Cluster, Anchor Chain and Extra Sunlight cards with exact numbers and costs, the 2/2 set bonus printed on the already-taken Balloon Cluster"
+    "scene": "Daybreak pick-one-of-three at score 930: Balloon Cluster, Anchor Chain and Extra Sunlight cards with exact numbers and costs, the 2/2 set bonus printed on the already-taken Balloon Cluster"
   },
   {
     "name": "4-debrief.jpg",
     "query": "?shot=end",
-    "scene": "Debrief after a win: grade A, final score 1180 in large type, blocks placed and broken, max tilt and time, and the height-over-time chart with the 40-block sky-anchor line"
+    "scene": "Winning debrief: grade A with three gold stars, final score 1180, the five-row graded breakdown (height 40/40 S, biggest tilt 25 degrees B, time left 1:12 A, blocks placed 112 S, counterweight moves 5 A), a Try next time tip, the tilt-over-time chart with the 40-degree capsize line, and a photo of the island touching the sky-anchor"
   }
 ]

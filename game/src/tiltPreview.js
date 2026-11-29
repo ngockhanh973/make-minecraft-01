@@ -3,7 +3,7 @@
 // tip. The block itself sits in island space (so the tilt carries it like any other voxel); the
 // label is DOM and is pinned to it by worldChips.js, which keeps it crisp at any resolution.
 // Nothing here writes to the world: balance.predict() does the arithmetic on a copy of the load.
-import { BLOCKS } from './blockWeights.js';
+import { ANCHOR, BALLOON, BLOCKS } from './blockWeights.js';
 
 const GOOD = 0x63e070;
 const BAD = 0xe8603c;
@@ -84,7 +84,9 @@ export function createTiltPreview(view) {
       tone,
       name: block.name.toUpperCase(),
       weight: Math.round(Math.abs(block.weight) * 10),
+      kg: Math.round(Math.abs(block.weight) * 10000),
       lift: block.weight < 0,
+      counter: id === ANCHOR || id === BALLOON,
     };
     return info;
   }
