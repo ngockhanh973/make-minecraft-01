@@ -101,6 +101,8 @@ const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
 
 if (shot) {
+  // The stills are judged on the photographed blocks and skybox, so wait for those pictures first.
+  await view.assetsReady;
   // A staged screenshot frame: paint a few times so the WebGL canvas is settled, then say so.
   stageShot(shot, game);
   let painted = 0;

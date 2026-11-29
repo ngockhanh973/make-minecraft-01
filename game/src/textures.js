@@ -1,7 +1,7 @@
-// Every picture in TILT is drawn in code when the page loads: seven 16-pixel block faces, the sunset
-// dome behind the island, the teal cloud sea below it, the sun disc and the soft mote that dust and
-// the ring's halo share. Nothing is fetched; there are no image files in the project.
-// Keep it that way: the whole game is plain files, so a screenshot is the only binary in the repo.
+// Every picture in TILT: seven block faces and the sunset dome arrive as pictures from game/assets,
+// while the teal cloud sea, the sun disc and the soft mote that dust and the ring's halo share are
+// still painted in code. The painted faces below stay as the fallback, so the island is solid even
+// if a picture never loads.
 import { BLOCKS, HOTBAR } from './blockWeights.js';
 
 /** Pixel size of one painted block face. Nearest-neighbour filtering keeps the voxel look. */
@@ -146,6 +146,65 @@ export function makeBlockMaterials(THREE) {
     out[id] = material;
   }
   return out;
+}
+
+/** The seven photographed faces and the equirectangular sky, resolved next to this module. */
+const seamUrl = (name) => new URL(`../assets/seamless/${name.toLowerCase()}.png`, import.meta.url).href;
+const SKYBOX_URL = new URL('../assets/skybox-golden-hour.png', import.meta.url).href;
+
+/** Load one picture; a missing file resolves to null so the painted face stays in place. */
+function loadPicture(THREE, url) {
+  return new Promise((resolve) => {
+    new THREE.TextureLoader().load(url, resolve, undefined, () => resolve(null));
+  });
+}
+
+/** Shared sampling rules: repeatable, sRGB, mipmapped, softened with a little anisotropy. */
+function prepareTexture(THREE, texture) {
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.anisotropy = 4;
+  if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * Swap each block's painted face for its seamless photograph. The painted face and the block colour
+ * stay underneath until the picture arrives, so a block is never invisible and a failed load simply
+ * leaves the old look.
+ */
+export function loadBlockTextures(THREE, materials) {
+  const jobs = HOTBAR.map(async (id) => {
+    const block = BLOCKS[id];
+    const picture = await loadPicture(THREE, seamUrl(block.name));
+    if (!picture) return false;
+    prepareTexture(THREE, picture);
+    const material = materials[id];
+    const painted = material.map;
+    material.map = picture;
+    material.color.set(0xffffff);
+    material.needsUpdate = true;
+    painted?.dispose?.();
+    return true;
+  });
+  return Promise.all(jobs).then((results) => results.every(Boolean));
+}
+
+/**
+ * Put the equirectangular golden-hour sky on the dome. The dome keeps the day cycle's tint, so the
+ * in-game sun still drives the light; this only replaces the gradient behind it.
+ */
+export async function loadSkybox(THREE, material) {
+  const picture = await loadPicture(THREE, SKYBOX_URL);
+  if (!picture) return false;
+  prepareTexture(THREE, picture);
+  const painted = material.map;
+  material.map = picture;
+  material.needsUpdate = true;
+  painted?.dispose?.();
+  return true;
 }
 
 /** The dome: deep plum overhead fading through burnt orange to cream at the cloud line. */

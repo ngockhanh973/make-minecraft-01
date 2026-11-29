@@ -4,7 +4,7 @@
 // The island group, not the camera, carries the lean: the sky stays level while the ground tips.
 import { AIR, HOTBAR } from './blockWeights.js';
 import { COLOURS, LIFT, PLAYER, RING } from './config.js';
-import { makeBlockMaterials, makeCloudTexture, makeMoteTexture, makeSkyTexture, makeSunTexture } from './textures.js';
+import { loadBlockTextures, loadSkybox, makeBlockMaterials, makeCloudTexture, makeMoteTexture, makeSkyTexture, makeSunTexture } from './textures.js';
 
 // Each face: its normal, and its four corners in counter-clockwise order seen from outside.
 const FACES = [
@@ -99,6 +99,8 @@ export function createIslandView(canvas) {
   island.add(blocksGroup);
 
   const materials = makeBlockMaterials(THREE);
+  // The photographs load while the page settles; the painted faces show until they arrive.
+  const assetsReady = Promise.all([loadBlockTextures(THREE, materials), loadSkybox(THREE, sky.material)]);
   const meshes = new Map();
   for (const id of HOTBAR) {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), materials[id]);
@@ -235,6 +237,7 @@ export function createIslandView(canvas) {
     islandGroup: island, blocksGroup, materials, moteTexture,
     sunSprite, sunLight, hemi, rim, bounce,
     attachWorld, markDirty, setHighlight, applyTilt, placeCamera, aim, leanUp, toWorld, resize, render, syncCamera,
+    assetsReady,
     ringHeight: RING,
     eyeHeight: PLAYER.eye,
     skyColourOf: COLOURS.skyGlow,
