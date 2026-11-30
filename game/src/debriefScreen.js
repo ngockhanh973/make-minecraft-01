@@ -3,6 +3,8 @@
 // worst of them with one concrete thing to try next time. A win also shows three stars, the personal
 // best and the picture taken the moment the ring was touched; a loss names its cause and explains it
 // in one line. The tilt chart and every number come from the same live run the HUD read.
+import { POINTS } from './config.js';
+
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const RING = 40;
 const PUBLIC = { ring: 40, capsize: 40, warn: 30 };
@@ -43,10 +45,10 @@ function minutes(seconds) {
 
 const TIPS = {
   height: 'Try next time: stack Crystal (0.25 weight) in a thin column and use Slate only for the first three courses.',
-  tilt: 'Try next time: answer the ghost\'s TIP OVER warning immediately with an Anchor on the high side.',
+  tilt: 'Try next time: answer the TIP OVER warning immediately with an Anchor on the high side.',
   time: 'Try next time: take Extra Sunlight at dawn 2 instead of an Anchor Chain and you get +2:00 on the clock.',
   placed: 'Try next time: place in short, wide courses — every block is 10 points whether it is high or not.',
-  counterweights: 'Try next time: when the ghost says STABILIZE!, place that Anchor; each save counts as a counterweight move.',
+  counterweights: 'Try next time: when the preview says STABILIZE!, place that Anchor; each save counts as a counterweight move.',
 };
 
 /**
@@ -118,7 +120,7 @@ function paintTiltChart(canvas, run) {
   const ctx = canvas.getContext('2d');
   const W = canvas.width;
   const H = canvas.height;
-  const pad = { left: 78, right: 34, top: 34, bottom: 52 };
+  const pad = { left: 92, right: 26, top: 30, bottom: 54 };
   const spanX = W - pad.left - pad.right;
   const spanY = H - pad.top - pad.bottom;
 
@@ -134,7 +136,7 @@ function paintTiltChart(canvas, run) {
   ctx.strokeStyle = 'rgba(255, 210, 150, 0.22)';
   ctx.lineWidth = 2;
   ctx.fillStyle = '#d9c1a0';
-  ctx.font = `600 22px ${FONT}`;
+  ctx.font = `600 27px ${FONT}`;
   ctx.textAlign = 'right';
   for (let d = 0; d <= 40; d += 10) {
     ctx.beginPath();
@@ -155,18 +157,18 @@ function paintTiltChart(canvas, run) {
   }
 
   // The two lines that matter: where loose blocks slip (30°) and where the island capsizes (40°).
-  ctx.setLineDash([10, 8]);
+  ctx.setLineDash([12, 9]);
   ctx.strokeStyle = '#d8451c';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.moveTo(pad.left, yOf(PUBLIC.capsize));
   ctx.lineTo(W - pad.right, yOf(PUBLIC.capsize));
   ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = '#ff7a45';
-  ctx.font = `800 22px ${FONT}`;
+  ctx.font = `800 27px ${FONT}`;
   ctx.textAlign = 'left';
-  ctx.fillText('CAPSIZE 40°', pad.left + 8, yOf(PUBLIC.capsize) - 12);
+  ctx.fillText('CAPSIZE 40°', pad.left + 10, yOf(PUBLIC.capsize) - 12);
 
   const points = (run.samples ?? [])
     .map((point) => ({ t: point.t, d: Math.max(0, point.d ?? point.tilt ?? 0) }))
@@ -177,7 +179,7 @@ function paintTiltChart(canvas, run) {
     path.moveTo(xOf(points[0].t), yOf(points[0].d));
     for (const point of points) path.lineTo(xOf(point.t), yOf(point.d));
     ctx.strokeStyle = '#ff5c36';
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 10;
     ctx.lineJoin = 'round';
     ctx.stroke(path);
 
@@ -190,12 +192,12 @@ function paintTiltChart(canvas, run) {
     const last = points[points.length - 1];
     ctx.fillStyle = '#7fe0d2';
     ctx.beginPath();
-    ctx.arc(xOf(last.t), yOf(last.d), 9, 0, Math.PI * 2);
+    ctx.arc(xOf(last.t), yOf(last.d), 11, 0, Math.PI * 2);
     ctx.fill();
   }
 
   ctx.fillStyle = '#d9c1a0';
-  ctx.font = `700 22px ${FONT}`;
+  ctx.font = `700 26px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillText('tilt degrees', 14, pad.top + 6);
   ctx.textAlign = 'right';
@@ -235,6 +237,12 @@ export function createDebriefScreen(root) {
     score: root.querySelector('#finalScore'),
     best: root.querySelector('#bestValue'),
     list: root.querySelector('#breakdownList'),
+    rowsTitle: root.querySelector('.breakdown h3'),
+    lossScore: root.querySelector('#lossScore'),
+    lossStats: root.querySelector('#lossStats'),
+    winReceipt: root.querySelector('#winReceipt'),
+    keyLine: root.querySelector('#keyLine'),
+    nextRun: root.querySelector('#nextRun'),
     tip: root.querySelector('#tipValue'),
     chart: root.querySelector('#tiltChart'),
     photoWrap: root.querySelector('#photoWrap'),
@@ -252,8 +260,9 @@ export function createDebriefScreen(root) {
 
   function show(run) {
     const grade = gradeOf(run);
+    const lost = !run.won;
     // The loss layout is the same card with a cause band on top; a win keeps its session-9 card.
-    root.classList.toggle('lost', !run.won);
+    root.classList.toggle('lost', lost);
     el.grade.textContent = grade;
     el.grade.classList.toggle('s', grade === 'S');
     el.outcome.textContent = OUTCOME[run.cause] ?? (run.won ? 'Ring reached' : 'Island lost');
@@ -286,20 +295,118 @@ export function createDebriefScreen(root) {
 
     const { rows, tip } = breakdownOf(run);
     el.list.textContent = '';
-    for (const row of rows) {
-      const li = document.createElement('li');
-      li.className = 'brow';
-      const label = document.createElement('span');
-      label.className = 'blabel';
-      label.textContent = row.label;
-      const value = document.createElement('b');
-      value.className = 'bval';
-      value.textContent = row.value;
-      const badge = document.createElement('i');
-      badge.className = `bgrade g-${row.grade}`;
-      badge.textContent = row.grade;
-      li.append(label, value, badge);
-      el.list.appendChild(li);
+    el.lossScore.textContent = '';
+    el.lossStats.textContent = '';
+    el.rowsTitle.textContent = lost ? 'Score & run' : 'Run breakdown';
+    el.lossScore.classList.toggle('hidden', !lost);
+    el.lossStats.classList.toggle('hidden', !lost);
+    el.list.classList.toggle('hidden', lost);
+    el.winReceipt.classList.toggle('hidden', lost);
+    el.keyLine.classList.toggle('hidden', lost);
+    el.nextRun.classList.toggle('hidden', lost);
+
+    if (!lost) {
+      // The winning score, term by term: every line's number is also printed in the run's rows, and
+      // the four terms add to exactly the score the card headlines.
+      const height = Math.min(RING, Math.round(run.maxHeight ?? 0));
+      const counterweights = Math.round(run.counterweights ?? 0);
+      const tower = height * 20;
+      const saves = counterweights * 25;
+      const ring = POINTS.ring;
+      const preRing = Math.round(run.score) - ring;
+      const blocks = preRing - tower - saves;
+      const lines = [
+        [`TOWER ${height} × 20`, tower],
+        [`COUNTERWEIGHTS ${counterweights} × 25`, saves],
+      ];
+      if (blocks > 0) lines.push(['BLOCK POINTS', blocks]);
+      lines.push(['SCORE BEFORE RING', preRing]);
+      lines.push([`RING TOUCH 1 × ${ring}`, ring]);
+      el.winReceipt.textContent = '';
+      const addLine = (k, v, extra = '') => {
+        const row = document.createElement('div');
+        if (extra) row.className = extra;
+        const key = document.createElement('span');
+        key.className = 'k';
+        key.textContent = k;
+        const value = document.createElement('b');
+        value.className = 'v';
+        value.textContent = `= ${v.toLocaleString('en-US')}`;
+        row.append(key, value);
+        el.winReceipt.appendChild(row);
+      };
+      for (const [k, v] of lines) addLine(k, v);
+      addLine('Total', Math.round(run.score), 'total');
+
+      // The three numbers the run is remembered by, in the same large type as the HUD's.
+      el.keyLine.innerHTML = '';
+      const key = document.createElement('span');
+      key.innerHTML = `TOWER <b>${height}</b> · MAX TILT <b>${Math.round(run.maxTilt ?? 0)}°</b> · <b>${Math.round(run.placed ?? 0)}</b> PLACED · <b>${Math.round(run.reads ?? 0)}/${Math.round(run.readTotal ?? 0)}</b> READS`;
+      el.keyLine.appendChild(key);
+
+      el.nextRun.textContent = '';
+      const nextCap = document.createElement('span');
+      nextCap.textContent = 'NEXT DAWN: ';
+      el.nextRun.append(nextCap, 'keep ANCHOR start / try BALLOON start');
+    }
+
+    if (lost) {
+      // A loss states the arithmetic the score was built from, so 875 can be checked on the card.
+      const height = Math.min(RING, Math.round(run.maxHeight ?? 0));
+      const counterweights = Math.round(run.counterweights ?? 0);
+      const heightPoints = height * 25;
+      const counterweightPoints = counterweights * 25;
+      const total = heightPoints + counterweightPoints;
+      const line = (k, v, extra = '') => {
+        const row = document.createElement('div');
+        if (extra) row.className = extra;
+        const key = document.createElement('span');
+        key.className = 'k';
+        key.textContent = k;
+        const value = document.createElement('b');
+        value.className = 'v';
+        value.textContent = v;
+        row.append(key, value);
+        el.lossScore.appendChild(row);
+      };
+      line('Height reached', `${height}/${RING} × 25 = ${heightPoints}`);
+      line('Counterweight', `${counterweights} × 25 = ${counterweightPoints}`);
+      line('Total', String(total), 'total');
+
+      const best = run.best ?? { score: 0 };
+      const stats = [
+        ['Biggest tilt', `${Math.round(run.maxTilt ?? 0)}°`],
+        ['Time survived', minutes(run.elapsed ?? 0)],
+        ['Blocks placed', String(Math.round(run.placed ?? 0))],
+        ['Best', String(Math.round(best.score ?? 0))],
+      ];
+      for (const [k, v] of stats) {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = k;
+        const value = document.createElement('b');
+        value.textContent = v;
+        li.append(label, value);
+        el.lossStats.appendChild(li);
+      }
+      // The headline number and the arithmetic are the same number, always.
+      el.score.textContent = String(total);
+    } else {
+      for (const row of rows) {
+        const li = document.createElement('li');
+        li.className = 'brow';
+        const label = document.createElement('span');
+        label.className = 'blabel';
+        label.textContent = row.label;
+        const value = document.createElement('b');
+        value.className = 'bval';
+        value.textContent = row.value;
+        const badge = document.createElement('i');
+        badge.className = `bgrade g-${row.grade}`;
+        badge.textContent = row.grade;
+        li.append(label, value, badge);
+        el.list.appendChild(li);
+      }
     }
     el.tip.textContent = tip;
 

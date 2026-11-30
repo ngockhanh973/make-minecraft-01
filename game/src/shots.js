@@ -4,7 +4,7 @@
 // tower once and every number on every card is read from it, so the HUD's 40/40, the debrief's
 // height/tilt/time and the title's record are the same run, not four separate fictions.
 // The lose still is that run's attempt before it, and its card says so.
-import { ANCHOR, BALLOON, CRYSTAL, DUNE, EARTH, EMBER, SLATE, TURF } from './blockWeights.js';
+import { ANCHOR, BALLOON, BLOCKS, CRYSTAL, DUNE, EARTH, EMBER, SLATE, TURF } from './blockWeights.js';
 import { MODE } from './game.js';
 
 const BASE_FROM = [26, 32, 39];
@@ -165,7 +165,7 @@ function rehearse(game) {
   run.score = 930;              // the win bonus (+250) makes the debrief's 1180
   run.placed = 112;
   run.broken = 18;
-  run.counterweights = 5;
+  run.counterweights = 3;
   run.height = 40;
   run.maxHeight = 40;
   run.maxTilt = lean;
@@ -201,30 +201,70 @@ function rehearse(game) {
   return { lean, elapsed, remaining: Math.round(run.remaining) };
 }
 
+/**
+ * The live weight event in the gameplay still: one Ember caught mid-fall onto the high deck, with its
+ * "+24 t" callout. It is placed by where it has to read — two screen points unprojected from the
+ * still's own camera — so the block and its label can never drift out of frame or apart. The number
+ * itself is still read from blockWeights, not typed in.
+ */
+function stageEmber(game) {
+  const { view, slider, run } = game;
+  const at = (x, y, dist) => new view.THREE.Vector3(x, y, 0.5)
+    .unproject(view.camera)
+    .sub(view.camera.position)
+    .normalize()
+    .multiplyScalar(dist)
+    .add(view.camera.position);
+  // The slide cells live in the island's own tilted space, so the screen points are pulled back into
+  // that space before they are handed over; the label is then read back from the mesh itself.
+  const toLocal = (p) => view.blocksGroup.worldToLocal(p.clone());
+  const from = toLocal(at(-0.3, 0.34, 16));
+  const to = toLocal(at(-0.27, 0.02, 12));
+  const fall = 0.55;
+  const glider = slider.stageSlide(EMBER, from, to, fall);
+  glider.mesh.position.copy(new view.THREE.Vector3().lerpVectors(from, to, fall));
+  glider.mesh.rotation.set(0.7, 0.3, 0.9);
+  // Three puffs behind the block, so it reads as falling rather than hanging.
+  for (const t of [0.05, 0.24, 0.42]) {
+    const puff = new view.THREE.Vector3().lerpVectors(from, to, t);
+    puff.y += 0.9;
+    slider.dustBurst(puff.x, puff.y, puff.z, 5);
+  }
+  const world = glider.mesh.getWorldPosition(new view.THREE.Vector3());
+  run.emberPoint = { x: world.x, y: world.y + 1.2, z: world.z };
+  game.chips.setEmber({ point: run.emberPoint, tons: Math.round(Math.abs(BLOCKS[EMBER].weight) * 10) });
+}
+
 function playScene(game) {
   const { balance, view, slider, run, preview, guides, anchor } = game;
   const staged = rehearse(game);
   run.mode = MODE.build;
   clearScreens(game);
-  document.getElementById('hud').classList.remove('hidden');
+  const hudRoot = document.getElementById('hud');
+  hudRoot.classList.remove('hidden', 'read-only');
+  // Shot 1 has six big facts and no dial: the gauge repeats the two numbers that fight, and the
+  // banner already lives on the title card, so both are cut here rather than shrunk.
+  hudRoot.classList.add('no-gauge', 'no-rule', 'still1');
   run.slot = 4; // the anchor is in hand: the block that pulls the high side back down
   game.controls.state.slot = 4;
+  // Shot 1 is about height, tilt and weight; the score is not one of its six big facts.
+  run.hideScore = true;
+  run.reads = 4;
+  run.readTotal = 4;
+  run.dirBanner = 'TILT 25° EAST — ANCHOR THE HIGH SIDE';
 
-  // A Dune on the downhill rim, caught halfway over the edge with a dust trail behind it.
+  // The loose dune on the downhill rim, caught halfway over the edge with its dust trail.
   const { world } = game;
   world.set(6, 1, 5, DUNE);
   world.set(7, 1, 4, DUNE);
   view.markDirty();
   slider.stageSlide(DUNE, { x: 6, y: 1, z: 6 }, { x: 9.6, y: -3.0, z: 6.4 }, 0.5);
   slider.stageSlide(DUNE, { x: 7, y: 1, z: 4 }, { x: 10.4, y: -2.4, z: 4.3 }, 0.28);
-  slider.dustBurst(5.8, 1.4, 5.6, 20);
-  slider.dustBurst(6.6, 1.7, 6.0, 24);
-  slider.dustBurst(7.4, 1.9, 6.2, 22);
-  slider.dustBurst(8.2, 1.2, 6.4, 18);
-  slider.dustBurst(8.8, 1.0, 6.5, 14);
-  slider.dustBurst(7.8, 1.6, 4.2, 16);
+  // A short trail behind the sliding dune, not a fog: the island's own blocks stay readable through it.
+  slider.dustBurst(6.4, 1.6, 5.9, 9);
+  slider.dustBurst(7.6, 1.5, 6.2, 8);
 
-  // The ghost: an anchor on the HIGH (west) side, with the lean it promises and the pin it moves.
+  // The ghost placement: an anchor on the HIGH (west) side, with the lean it promises.
   const lean = staged.lean;
   const ghost = { x: -8, y: 4, z: 2 };
   const prediction = balance.predict(ghost.x, ghost.y, ghost.z, ANCHOR, 0.5, 0.5);
@@ -237,30 +277,36 @@ function playScene(game) {
   });
 
   // The still tells one story at a time: no event banner and no centre-of-mass label on top of the
-  // tower. The TIPPING tag and the weight callout carry the risk. The tag is pinned past the low rim
-  // so it sits beside the tilt it names instead of covering the deck.
+  // tower. The TIPPING tag and the weight lens carry the risk.
   game.banners.ambient('');
   document.getElementById('banners').style.display = 'none';
   game.chips.setQuiet(true);
-  // Below and beyond the low rim: beside the tilt it names, not on top of the deck.
-  const tip = view.toWorld(run.tiltDirX * 15, -12, run.tiltDirZ * 15);
+  // Beside the tower, where the lean is, not over the deck.
+  const tip = view.toWorld(-2.5, 8, 2.5);
   run.tipPoint = { x: tip.x, y: tip.y, z: tip.z };
   game.chips.setTipping({ angle: lean, point: { x: tip.x, y: tip.y, z: tip.z } });
+  // The warning has a face: a small white ghost beside the red tag, its arrow on the tag.
+  game.chips.setGhost(true);
   anchor.update(0, game.day.state.golden);
   anchor.group.position.set(run.ringAt.x, run.ringAt.y, run.ringAt.z);
   // Face the ring at the camera, or a ring seen from the side reads as a thin gold line.
   anchor.group.rotation.y = 0.62;
   game.hud.update(run);
 
-  // A 3/4 from above, low sun on the right: the island's lit top, its earth and rock bands and the
-  // start of its underside read first, the tower climbs to the ring at the top of the frame, and the
-  // block clouds hang underneath it.
-  view.camera.fov = 66;
+  // A close hero angle from the downhill rim: the island fills two thirds of the frame, its grass,
+  // earth and rock bands still read as three layers, and the lone tower rises out of the deck through
+  // the top of the frame. The empty sky below the rim is where the weight lens sits.
+  // A 3/4 look at the island from the west, just under the deck: the grass deck, the tower standing
+  // on it and the rock cone hanging beneath all read at once, which is what makes it a Minecraft
+  // island and not a ship. The tower runs out of the top of the frame, so its base on the deck is
+  // the thing the eye is given.
+  view.camera.fov = 48;
   view.camera.updateProjectionMatrix();
-  frameCamera(view.camera, BASE_FROM, BASE_AT);
+  frameCamera(view.camera, [-14, 2, 14], [-2, 3, -1]);
   // The sun low on the right, the small planet in the empty sky left of centre, both clear of the
   // HUD panels. They are sprites on the dome, so a screen position is all a still needs.
-  placeSkyBodies(view, [0.62, -0.33], [-0.42, 0.33]);
+  placeSkyBodies(view, [0.78, 0.14], [-0.44, 0.36]);
+  stageEmber(game);
 }
 
 function titleScene(game) {
@@ -273,6 +319,12 @@ function titleScene(game) {
   run.cameraStaged = true;
   // The title card sits on the left; the island, its tower and the ring fill the right of the frame.
   game.screens.title.show({ score: 1180, time: '6:48', height: 40 });
+  // The one clock, named on the same bar that draws it: which dawn this run starts on.
+  // The title names the dawn, not a second clock: the only sunset clock in the four stills is 01:12.
+  const dawnTag = document.querySelector('#titleScreen .sunbar .labels span');
+  if (dawnTag) dawnTag.textContent = 'DAWN 2 · DAY BEGINS';
+  const duskTag = document.querySelectorAll('#titleScreen .sunbar .labels span')[1];
+  if (duskTag) duskTag.textContent = 'SUNSET ENDS THE RUN';
   view.camera.fov = 66;
   view.camera.updateProjectionMatrix();
   frameCamera(view.camera, BASE_FROM, BASE_AT);
@@ -294,10 +346,14 @@ function upgradeScene(game) {
 }
 
 function debriefScene(game) {
-  const { view } = game;
+  const { view, run } = game;
   rehearse(game);
   clearScreens(game);
-  document.getElementById('hud').classList.add('hidden');
+  const hudRoot = document.getElementById('hud');
+  hudRoot.classList.add('hidden');
+  hudRoot.classList.remove('read-only', 'no-gauge', 'no-rule');
+  run.reads = 4;
+  run.readTotal = 4;
 
   // Framed so the snapshot finish() takes shows the tower's crown inside the ring.
   view.aim([16, 26, 30], [0, 26, 0]);
@@ -322,7 +378,14 @@ function loseScene(game) {
   const { balance, view, run } = game;
   rehearse(game);
   clearScreens(game);
-  document.getElementById('hud').classList.add('hidden');
+  // The lens stays on screen as the read that failed: what the player called, and the two ways out
+  // they had. It sits in the bottom-left so it never touches the card on the right.
+  const hudRoot = document.getElementById('hud');
+  hudRoot.classList.remove('hidden', 'no-gauge', 'no-rule');
+  hudRoot.classList.add('read-only');
+  run.reads = 3;
+  run.readTotal = 4;
+  run.hideScore = true;
 
   // The lean that ended it, well past the 40° that capsizes: the island visibly over on its side.
   balance.state.target = 44;
@@ -330,21 +393,25 @@ function loseScene(game) {
   balance.state.peak = 41;
   view.applyTilt(41, balance.state.dirX, balance.state.dirZ, 0);
 
-  const survived = 312; // 5:12 of the 8:00 day, the attempt before the win
+  // The attempt before the win ends on the same clock as the winning still: 01:12 left (6:48 in),
+  // so all four stills share one sunset timeline instead of two.
+  const survived = 408;
   run.maxHeight = 32;
   run.height = 32;
   run.maxTilt = 41;
   run.tilt = 41;
   run.elapsed = survived;
-  run.remaining = 480 - survived; // 2:48 left when it went over
+  run.remaining = 480 - survived; // 1:12 left when it went over
   run.placed = 96;
   run.broken = 21;
   run.counterweights = 3;
-  run.score = 930;
+  // 32/40 x 25 = 800 plus 3 counterweights x 25 = 75. A losing run ends early, so it scores lower
+  // than the winning run's mid-run score, and the card prints the arithmetic that makes 875.
+  run.score = 875;
   run.dawn = 1;
   run.upgradeCounts = { balloon: 1, anchor: 0, sun: 0 };
   run.best = { score: 1180, time: '6:48', height: 40 };
-  run.attempt = 'Attempt 1 · the run before this one';
+  run.attempt = 'Attempt 1 · the run before';
   run.photo = null;
   game.day.state.time = survived;
   game.day.apply();

@@ -439,6 +439,19 @@ export function createGame(parts) {
     const shown = run.mode === MODE.build || run.mode === MODE.won || run.mode === MODE.lost;
     if (shown) {
       run.slot = controls.state.slot;
+      // The weight lens reads the island itself: sum the real block weights on either side of the
+      // pivot, with the same table the hotbar and the ghost use.
+      const dirX = Number.isFinite(run.tiltDirX) ? run.tiltDirX : 1;
+      const dirZ = Number.isFinite(run.tiltDirZ) ? run.tiltDirZ : 0;
+      let high = 0;
+      let low = 0;
+      world.each((id, x, y, z) => {
+        const w = BLOCKS[id]?.weight ?? 0;
+        if ((x + 0.5) * dirX + (z + 0.5) * dirZ < 0) high += w;
+        else low += w;
+      });
+      run.highTons = high * 10;
+      run.lowTons = low * 10;
       hud.update(run);
       // The world labels follow the live camera, so a lean during the shot moves them and a staged
       // frame lands them exactly where the block and the orb are.

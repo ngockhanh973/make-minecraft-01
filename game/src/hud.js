@@ -24,12 +24,27 @@ function mass(weight) {
 }
 
 /**
- * The same weight cut down to tonnes, for the tag under a hotbar swatch: "10 t" … "42 t". Seven of
- * these sit side by side, so the label has to stay short enough to fit a 42 px slot.
+ * A side's tonnage for the weight lens. The lens compares two large sums, so it reads in round tonnes
+ * with thousands separators: "12,301 t".
+ */
+function massSide(tonnes) {
+  return `${Math.round(tonnes).toLocaleString('en-US')} t`;
+}
+
+/**
+ * One block's weight for the roster: "10 t" … "−7.5 t". The roster is the player's whole vocabulary,
+ * so every block carries its own tonnage beside its icon instead of one shared callout.
  */
 function massShort(weight) {
   const tonnes = (Math.abs(weight) * 10).toLocaleString('en-US', { maximumFractionDigits: 1 });
   return `${weight < 0 ? '−' : ''}${tonnes} t`;
+}
+
+/** Which way the island is falling, in the word the tilt banner uses. */
+function compass(dirX, dirZ) {
+  if (dirX > 0.35) return 'EAST';
+  if (dirX < -0.35) return 'WEST';
+  return dirZ > 0 ? 'SOUTH' : 'NORTH';
 }
 
 /** What the block in hand does to the island, in one phrase the callout can print. */
@@ -57,6 +72,17 @@ export function createHud(root) {
     goal: root.querySelector('#goalValue'),
     side: root.querySelector('#tiltSide'),
     tiltDegrees: root.querySelector('#tiltDegrees'),
+    scorePanel: root.querySelector('#scorePanel'),
+    rulePill: root.querySelector('#rulePill'),
+    heroTilt: root.querySelector('#heroTilt'),
+    readValue: root.querySelector('#readValue'),
+    readBig: root.querySelector('#readBig'),
+    readCall: root.querySelector('#readCall'),
+    highTons: root.querySelector('#highTons'),
+    lowTons: root.querySelector('#lowTons'),
+    highFill: root.querySelector('#highFill'),
+    lowFill: root.querySelector('#lowFill'),
+    marker: root.querySelector('#lensMarker'),
   };
   const meter = createTiltMeter(root.querySelector('#tiltCanvas'));
 
@@ -76,14 +102,43 @@ export function createHud(root) {
     const kg = document.createElement('span');
     kg.className = `mass${block.weight < 0 ? ' lift' : ''}`;
     kg.textContent = massShort(block.weight);
-    slot.append(key, swatch, name, kg);
+    const label = document.createElement('span');
+    label.className = 'slotlabel';
+    label.append(name, kg);
+    slot.append(key, swatch, label);
     el.hotbar.appendChild(slot);
     return slot;
   });
 
+  // The lens bar is split at the balance point, so its marker shows which side is winning.
+  let shownHigh = '';
+  let shownLow = '';
+
   let calloutKey = '';
 
   function update(run) {
+    // A staged still hides the score: height, tilt and the weight are the story, not points.
+    el.scorePanel.classList.toggle('hidden', Boolean(run.hideScore));
+    el.rulePill.textContent = run.dirBanner ?? 'HEAVY TILTS · LIGHT LIFTS';
+
+    const high = Math.max(0, run.highTons ?? 0);
+    const low = Math.max(0, run.lowTons ?? 0);
+    const highText = massSide(high);
+    const lowText = massSide(low);
+    if (highText !== shownHigh) {
+      shownHigh = highText;
+      el.highTons.textContent = highText;
+    }
+    if (lowText !== shownLow) {
+      shownLow = lowText;
+      el.lowTons.textContent = lowText;
+    }
+    const total = high + low;
+    const share = total > 0 ? (high / total) * 100 : 50;
+    el.highFill.style.width = `${share}%`;
+    el.lowFill.style.width = `${100 - share}%`;
+    el.marker.style.left = `${share}%`;
+
     const inHand = BLOCKS[HOTBAR[run.slot] ?? HOTBAR[0]];
     if (inHand.name !== calloutKey) {
       calloutKey = inHand.name;
@@ -95,7 +150,7 @@ export function createHud(root) {
       kg.textContent = mass(inHand.weight);
       const note = document.createElement('span');
       note.textContent = ` · ${EFFECT[inHand.name] ?? 'another block'}`;
-      el.callout.append(name, kg, note);
+      el.callout.append(name, ' ', kg, note);
     }
 
     const climbed = Math.max(0, Math.round(run.height));
@@ -119,6 +174,13 @@ export function createHud(root) {
     }
     el.side.textContent = side;
     el.tiltDegrees.textContent = `${Math.round(Math.abs(run.tilt))}°`;
+
+    // The two numbers that fight: where the island is, and where it capsizes.
+    const degrees = Math.round(Math.abs(run.tilt));
+    el.heroTilt.textContent = degrees >= 2 ? `TILT ${degrees}° ${compass(run.tiltDirX, run.tiltDirZ)}` : 'TILT 0° LEVEL';
+    const reads = `${Math.round(run.reads ?? 0)}/${Math.round(run.readTotal ?? 0)}`;
+    el.readValue.textContent = reads;
+    el.readBig.textContent = reads;
 
     slots.forEach((slot, index) => slot.classList.toggle('active', index === run.slot));
     meter.draw(run.tilt, run.tiltDirX, run.tiltDirZ, run.camYaw);

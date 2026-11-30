@@ -7,12 +7,16 @@ export function createWorldChips(root) {
   const previewEl = root.querySelector('#previewChip');
   const ringEl = root.querySelector('#ringChip');
   const tippingEl = root.querySelector('#tippingChip');
+  const emberEl = root.querySelector('#emberChip');
+  const ghostEl = root.querySelector('#ghostChip');
   const vector = { x: 0, y: 0 };
 
   let com = null;      // { point, angle, side }
   let preview = null;  // tiltPreview's info object (or null)
   let ring = null;     // world point just under the sky-anchor ring
   let tipping = null;  // { point, angle } while the lean is dangerous
+  let ember = null;   // the falling block's own callout, staged with the gameplay still
+  let ghost = false;  // the warning character, drawn beside the tipping tag
   let comKey = '';
   let previewKey = '';
   let tippingKey = '';
@@ -106,6 +110,28 @@ export function createWorldChips(root) {
     }
   }
 
+  /** "EMBER +24 t / FALLING HIGH", pinned to the block that is falling onto the high side. */
+  function setEmber(info) {
+    ember = info;
+    if (!info) {
+      emberEl.classList.add('hidden');
+      return;
+    }
+    emberEl.innerHTML = '';
+    const big = document.createElement('b');
+    big.textContent = `EMBER +${info.tons} t`;
+    const small = document.createElement('span');
+    small.textContent = 'FALLING HIGH';
+    emberEl.append(big, small);
+    emberEl.classList.remove('hidden');
+  }
+
+  /** Show the warning ghost; it is positioned beside the tipping tag when both are drawn. */
+  function setGhost(on) {
+    ghost = Boolean(on);
+    ghostEl.classList.toggle('hidden', !ghost);
+  }
+
   function project(point, view) {
     const w = view.renderer.domElement.clientWidth || window.innerWidth;
     const h = view.renderer.domElement.clientHeight || window.innerHeight;
@@ -131,9 +157,12 @@ export function createWorldChips(root) {
     const w = view.renderer.domElement.clientWidth || window.innerWidth;
     const h = view.renderer.domElement.clientHeight || window.innerHeight;
     const half = (el.offsetWidth || 220) / 2 + 8;
-    const bottom = h - (el.offsetHeight || 44) - 40;
+    // A chip's transform lifts it clear above its point (translate(-50%, -100% - 12px)), so the
+    // clamp has to account for its own height or a high tag is cropped by the top edge.
+    const lift = (el.offsetHeight || 44) + 20;
+    const bottom = h - 16;
     const x = Math.min(w - half, Math.max(half, at.x));
-    const y = Math.max(54, Math.min(bottom, at.y));
+    const y = Math.max(lift, Math.min(bottom, at.y));
     el.style.left = `${Math.round(x)}px`;
     el.style.top = `${Math.round(y)}px`;
     el.classList.toggle('hidden', at.behind);
@@ -145,6 +174,17 @@ export function createWorldChips(root) {
     if (preview) pin(previewEl, project(preview.point, view), view);
     if (ring) pinExact(ringEl, project(ring, view), view);
     if (tipping) pin(tippingEl, project(tipping.point, view), view);
+    if (ember) pin(emberEl, project(ember.point, view), view);
+    if (ghost) {
+      // Beside the red warning, its arrow pointing at the tag: the threat has a face.
+      const box = tippingEl.getBoundingClientRect();
+      const drawn = !tippingEl.classList.contains('hidden') && box.width > 0;
+      ghostEl.classList.toggle('hidden', !drawn);
+      if (drawn) {
+        ghostEl.style.left = `${Math.round(box.left - 88)}px`;
+        ghostEl.style.top = `${Math.round(box.top - 16)}px`;
+      }
+    }
     comEl.style.marginLeft = '0px';
     if (com && preview) {
       // The ghost and the orb often sit a block apart, which stacks their labels on top of each
@@ -169,7 +209,9 @@ export function createWorldChips(root) {
     setCom(null, 0, 0, 0);
     setPreview(null);
     setTipping(null);
+    setEmber(null);
+    setGhost(false);
   }
 
-  return { setCom, setPreview, setRing, setTipping, setQuiet, place, clear };
+  return { setCom, setPreview, setRing, setTipping, setEmber, setGhost, setQuiet, place, clear };
 }
