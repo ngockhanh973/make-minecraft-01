@@ -14,10 +14,14 @@ const table = {
   anchor:  { id: 5, name: 'Anchor',  weight: 4.2,  slips: false, grips: true,  base: '#4b5a6b', trim: '#9fb3c4', points: 15, highPoints: 0 },
   crystal: { id: 6, name: 'Crystal', weight: 0.25, slips: false, grips: false, base: '#7ce0d6', trim: '#f2fffb', points: 15, highPoints: 30 },
   ember:   { id: 7, name: 'Ember',   weight: 2.4,  slips: false, grips: false, base: '#d9753a', trim: '#ffe0a3', points: 10, highPoints: 0 },
+  // Earth is the island's own middle band and its tree trunks. It is never in the hotbar and never
+  // placed by the player, but it weighs exactly what Slate does, so the generated island still
+  // balances to the same lean the stills quote.
+  earth:   { id: 8, name: 'Earth',   weight: 1.6,  slips: false, grips: false, base: '#8a5a35', trim: '#5f3a20', points: 0,  highPoints: 0 },
 };
 
 /** Indexed by block id, 0 = air. */
-export const BLOCKS = [null, table.turf, table.slate, table.dune, table.balloon, table.anchor, table.crystal, table.ember];
+export const BLOCKS = [null, table.turf, table.slate, table.dune, table.balloon, table.anchor, table.crystal, table.ember, table.earth];
 
 /** Hotbar order; keys 1 to 7 select these. */
 export const HOTBAR = [table.turf.id, table.slate.id, table.dune.id, table.balloon.id, table.anchor.id, table.crystal.id, table.ember.id];
@@ -29,6 +33,7 @@ export const BALLOON = table.balloon.id;
 export const ANCHOR = table.anchor.id;
 export const CRYSTAL = table.crystal.id;
 export const EMBER = table.ember.id;
+export const EARTH = table.earth.id;
 
 export function isAir(id) {
   return id === AIR;

@@ -10,13 +10,13 @@
     "scene": "Title screen over the real floating island: the one-line summary 7 blocks, ring 40, 8 minutes, TILT, Balance the Island, the four rules panels WEIGHT 42 t / TILT 40 / RING 40 / SUNSET 8:00, the controls, the record of the same run (best score 1180, best height 40/40, fastest win 6:48) and a start button"
   },
   {
-    "name": "3-upgrade.jpg",
-    "query": "?shot=upgrade",
-    "scene": "Daybreak pick-one-of-three at score 930: Balloon Cluster, Anchor Chain and Extra Sunlight cards with exact numbers and costs, the 2/2 set bonus printed on the already-taken Balloon Cluster"
+    "name": "3-lose.jpg",
+    "query": "?shot=lose",
+    "scene": "Capsize at 41 degrees: the island tipped past the 40 degree limit, its rock underside and tilted deck exposed, the tower broken off above the twentieth course with crystal and ember blocks tumbling into the clouds, beside the loss debrief headlined CAPSIZED 41° with the 32/40 x 25 = 800 arithmetic, the five graded rows, the score 930 and the attempt-one note that places it before the winning run"
   },
   {
     "name": "4-debrief.jpg",
     "query": "?shot=end",
-    "scene": "Winning debrief: grade A with three gold stars, final score 1180, the five-row graded breakdown (height 40/40 S, biggest tilt 25 degrees B, time left 1:12 A, blocks placed 112 S, counterweight moves 5 A), a Try next time tip, the tilt-over-time chart with the 40-degree capsize line, and a photo of the island touching the sky-anchor"
+    "scene": "Winning debrief beside the island still touching the sky-anchor: grade A with three gold stars, final score 1180, the five-row graded breakdown (height 40/40 ring S, biggest tilt 25 degrees B, time left at the end 1:12 A, blocks placed 112 S, counterweight moves 5 A), the quote, a Try next time tip, the large tilt-over-time chart with the dashed 40-degree capsize line, and a photo of the island touching the ring"
   }
 ]

@@ -59,12 +59,14 @@ export function breakdownOf(run) {
   const left = Math.max(0, Math.round(run.remaining ?? 0));
   const placed = Math.round(run.placed ?? 0);
   const counterweights = Math.round(run.counterweights ?? 0);
+  const survived = Math.max(0, Math.round(run.elapsed ?? 0));
 
   const rows = [
     {
       key: 'height',
       label: 'Height reached',
-      value: `${height}/${RING} ring`,
+      // A loss shows the arithmetic the score was built from; a win just states the height.
+      value: run.won ? `${height}/${RING} ring` : `${height}/${RING} × 25 = ${height * 25}`,
       plain: height,
       grade: height >= RING ? 'S' : pick(height, 32, 22, 12, 1),
     },
@@ -77,8 +79,8 @@ export function breakdownOf(run) {
     },
     {
       key: 'time',
-      label: 'Time left at the end',
-      value: minutes(left),
+      label: run.won ? 'Time left at the end' : 'Time survived',
+      value: minutes(run.won ? left : survived),
       plain: minutes(left),
       grade: pick(left, 120, 60, 20, 1),
     },
@@ -121,7 +123,7 @@ function paintTiltChart(canvas, run) {
   const spanY = H - pad.top - pad.bottom;
 
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#fff8e7';
+  ctx.fillStyle = '#0d1626';
   ctx.fillRect(0, 0, W, H);
 
   const endTime = Math.max(60, run.elapsed);
@@ -129,10 +131,10 @@ function paintTiltChart(canvas, run) {
   const xOf = (t) => pad.left + (t / endTime) * spanX;
   const yOf = (d) => H - pad.bottom - (d / topDeg) * spanY;
 
-  ctx.strokeStyle = '#e3cda6';
+  ctx.strokeStyle = 'rgba(255, 210, 150, 0.22)';
   ctx.lineWidth = 2;
-  ctx.fillStyle = '#8a6a4d';
-  ctx.font = `600 20px ${FONT}`;
+  ctx.fillStyle = '#d9c1a0';
+  ctx.font = `600 22px ${FONT}`;
   ctx.textAlign = 'right';
   for (let d = 0; d <= 40; d += 10) {
     ctx.beginPath();
@@ -161,8 +163,8 @@ function paintTiltChart(canvas, run) {
   ctx.lineTo(W - pad.right, yOf(PUBLIC.capsize));
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = '#a32a12';
-  ctx.font = `800 20px ${FONT}`;
+  ctx.fillStyle = '#ff7a45';
+  ctx.font = `800 22px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillText('CAPSIZE 40°', pad.left + 8, yOf(PUBLIC.capsize) - 12);
 
@@ -174,26 +176,26 @@ function paintTiltChart(canvas, run) {
     const path = new Path2D();
     path.moveTo(xOf(points[0].t), yOf(points[0].d));
     for (const point of points) path.lineTo(xOf(point.t), yOf(point.d));
-    ctx.strokeStyle = '#d8451c';
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ff5c36';
+    ctx.lineWidth = 8;
     ctx.lineJoin = 'round';
     ctx.stroke(path);
 
     ctx.lineTo(xOf(points[points.length - 1].t), yOf(0));
     ctx.lineTo(xOf(points[0].t), yOf(0));
     ctx.closePath();
-    ctx.fillStyle = 'rgba(216, 69, 28, 0.14)';
+    ctx.fillStyle = 'rgba(255, 92, 54, 0.18)';
     ctx.fill();
 
     const last = points[points.length - 1];
-    ctx.fillStyle = '#1f8a8a';
+    ctx.fillStyle = '#7fe0d2';
     ctx.beginPath();
-    ctx.arc(xOf(last.t), yOf(last.d), 8, 0, Math.PI * 2);
+    ctx.arc(xOf(last.t), yOf(last.d), 9, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.fillStyle = '#8a6a4d';
-  ctx.font = `700 20px ${FONT}`;
+  ctx.fillStyle = '#d9c1a0';
+  ctx.font = `700 22px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.fillText('tilt degrees', 14, pad.top + 6);
   ctx.textAlign = 'right';
@@ -206,6 +208,23 @@ const OUTCOME = {
   sink: 'Sank into the clouds',
   time: 'Sunset',
 };
+
+/** The one-line cause that heads a loss, named the way the rules name it. */
+const CAUSE_TITLE = {
+  tilt: 'Flipped past 40°',
+  sink: 'Sank below the cloud sea',
+  time: 'Ran out of time',
+  ring: 'Ring reached',
+};
+
+/** The run in one copied line: the same numbers the HUD and the breakdown printed. */
+export function shareLineOf(run) {
+  const height = `${Math.min(RING, Math.round(run.maxHeight ?? 0))}/${RING}`;
+  const tilt = `${Math.round(run.maxTilt ?? 0)}°`;
+  const left = minutes(Math.max(0, Math.round(run.remaining ?? 0)));
+  const rating = run.won ? '★'.repeat(starsOf(run)).padEnd(3, '☆') : `Grade ${gradeOf(run)}`;
+  return `TILT — Height ${height} · Biggest tilt ${tilt} · Time left ${left} · ${rating}`;
+}
 
 export function createDebriefScreen(root) {
   const el = {
@@ -222,6 +241,10 @@ export function createDebriefScreen(root) {
     photo: root.querySelector('#resultPhoto'),
     photoLine: root.querySelector('#photoCaption'),
     meta: root.querySelector('#debriefMeta'),
+    attempt: root.querySelector('#attemptNote'),
+    causeTitle: root.querySelector('#causeTitle'),
+    causeWhy: root.querySelector('#causeWhy'),
+    share: root.querySelector('#shareLine'),
     again: root.querySelector('#againBtn'),
   };
   let again = () => {};
@@ -229,10 +252,20 @@ export function createDebriefScreen(root) {
 
   function show(run) {
     const grade = gradeOf(run);
+    // The loss layout is the same card with a cause band on top; a win keeps its session-9 card.
+    root.classList.toggle('lost', !run.won);
     el.grade.textContent = grade;
     el.grade.classList.toggle('s', grade === 'S');
     el.outcome.textContent = OUTCOME[run.cause] ?? (run.won ? 'Ring reached' : 'Island lost');
     el.reason.textContent = run.reason;
+    // A capsize is named with its own angle, so the headline and the breakdown agree.
+    el.causeTitle.textContent = !run.won && run.cause === 'tilt'
+      ? `CAPSIZED ${Math.round(run.maxTilt ?? 0)}°`
+      : CAUSE_TITLE[run.cause] ?? 'Island lost';
+    el.causeWhy.textContent = run.reason;
+    el.attempt.textContent = run.attempt ?? '';
+    el.again.textContent = run.won ? 'BUILD AGAIN →' : 'BUILD AGAIN [R]';
+    el.share.textContent = shareLineOf(run);
     el.score.textContent = String(Math.round(run.score));
 
     const stars = starsOf(run);

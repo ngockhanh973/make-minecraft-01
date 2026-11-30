@@ -445,6 +445,17 @@ export function createGame(parts) {
       const pts = guides.points();
       chips.setCom(pts.com, run.tilt, run.tiltDirX, run.tiltDirZ);
       chips.setPreview(preview.info());
+      // The goal's own tag, and the risk pinned to the low rim once the lean is serious.
+      const ringAt = anchor.group.position;
+      chips.setRing({ x: ringAt.x, y: ringAt.y - 5.1, z: ringAt.z });
+      const lean = Math.abs(run.tilt);
+      // view.toWorld hands back one shared vector, so copy each point before asking for the next.
+      // A staged still may place the warning itself (run.tipPoint), since only it knows where the
+      // island sits in its own frame and which part of the rim the label should not cover.
+      const tipAt = lean >= 20
+        ? (run.tipPoint ?? view.toWorld(run.tiltDirX * 8.5, 2.5, run.tiltDirZ * 8.5))
+        : null;
+      chips.setTipping(tipAt ? { angle: lean, point: { x: tipAt.x, y: tipAt.y, z: tipAt.z } } : null);
       // The camera may have moved this step; pin the labels with its current matrices, not last frame's.
       view.syncCamera();
       chips.place(view);

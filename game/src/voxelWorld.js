@@ -3,7 +3,7 @@
 // slate crust, with two low mounds and three ember outcrops off-centre so it never starts level.
 // generate() is deterministic: the same island comes back every run, which is what makes the
 // balancing puzzle learnable rather than random.
-import { AIR, EMBER, SLATE, TURF } from './blockWeights.js';
+import { AIR, EARTH, EMBER, SLATE, TURF } from './blockWeights.js';
 import { ISLAND } from './config.js';
 
 const cellKey = (x, y, z) => `${x},${y},${z}`;
@@ -79,7 +79,9 @@ export function createWorld() {
         const nearEdge = reach > rim - 1.6;
         set(x, 0, z, TURF);
         const depth = ISLAND.crust - (nearEdge ? 1 : 0);
-        for (let y = -1; y >= -depth; y -= 1) set(x, y, z, SLATE);
+        // Three bands, so the crust reads as grass over earth over rock from any angle: one earth
+        // course under the turf, the rest slate. Earth weighs what slate does (see blockWeights).
+        for (let y = -1; y >= -depth; y -= 1) set(x, y, z, y === -1 ? EARTH : SLATE);
         state.rim.push([x, z]);
       }
     }

@@ -14,15 +14,18 @@ export function createSkyAnchor(view) {
   group.position.set(0, RING, 0);
   view.scene.add(group);
 
+  // A wide, saturated gold ring: it is the goal, so it has to read as one at thumbnail size too.
+  // The band is opaque and deep gold; only the halo is additive, or a bright sunset sky would wash
+  // the whole thing out to a white blob.
   const band = new THREE.Mesh(
-    new THREE.TorusGeometry(2.6, 0.28, 12, 48),
-    new THREE.MeshBasicMaterial({ color: 0xfff0b8 }),
+    new THREE.TorusGeometry(4.6, 0.72, 14, 56),
+    new THREE.MeshBasicMaterial({ color: 0xffb400 }),
   );
   group.add(band);
 
   const halo = new THREE.Mesh(
-    new THREE.TorusGeometry(2.6, 0.75, 12, 40),
-    new THREE.MeshBasicMaterial({ color: 0xffb54a, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }),
+    new THREE.TorusGeometry(4.6, 1.35, 12, 40),
+    new THREE.MeshBasicMaterial({ color: 0xff9a00, transparent: true, opacity: 0.42, depthWrite: false }),
   );
   group.add(halo);
 
@@ -55,9 +58,9 @@ export function createSkyAnchor(view) {
   /** `golden` (0..1) is the day clock's warmth: at dusk the ring is rim-lit and its halo widens. */
   function update(dt, golden = 0) {
     clock += dt;
-    band.material.color.setRGB(1, 0.94 - golden * 0.07, 0.72 - golden * 0.18);
-    halo.material.color.setRGB(1, 0.71 + golden * 0.1, 0.29 + golden * 0.22);
-    halo.material.opacity = 0.28 + golden * 0.34;
+    band.material.color.setRGB(1, 0.71 - golden * 0.04, 0.02);
+    halo.material.color.setRGB(1, 0.6 + golden * 0.08, 0.02);
+    halo.material.opacity = 0.34 + golden * 0.18;
     group.position.y = RING + Math.sin(clock * 0.7) * 0.35;
     group.rotation.y += dt * 0.25;
     band.rotation.z = Math.sin(clock * 0.5) * 0.12;

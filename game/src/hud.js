@@ -23,15 +23,37 @@ function mass(weight) {
   return `${weight < 0 ? '−' : ''}${kg} kg`;
 }
 
+/**
+ * The same weight cut down to tonnes, for the tag under a hotbar swatch: "10 t" … "42 t". Seven of
+ * these sit side by side, so the label has to stay short enough to fit a 42 px slot.
+ */
+function massShort(weight) {
+  const tonnes = (Math.abs(weight) * 10).toLocaleString('en-US', { maximumFractionDigits: 1 });
+  return `${weight < 0 ? '−' : ''}${tonnes} t`;
+}
+
+/** What the block in hand does to the island, in one phrase the callout can print. */
+const EFFECT = {
+  Turf: 'a flat deck, barely tips it',
+  Slate: 'heavy footing',
+  Dune: 'light, but it slips',
+  Balloon: 'lifts the high side',
+  Anchor: 'pulls the high side down',
+  Crystal: 'near weightless, scores high up',
+  Ember: 'heavy, scores high up',
+};
+
 export function createHud(root) {
   const el = {
     height: root.querySelector('#heightValue'),
+    heightFill: root.querySelector('#heightFill'),
     clock: root.querySelector('#clockValue'),
     day: root.querySelector('#dayTag'),
     score: root.querySelector('#scoreValue'),
     sunFill: root.querySelector('#sunFill'),
     sunIcon: root.querySelector('#sunIcon'),
     hotbar: root.querySelector('#hotbar'),
+    callout: root.querySelector('#weightCallout'),
     goal: root.querySelector('#goalValue'),
     side: root.querySelector('#tiltSide'),
     tiltDegrees: root.querySelector('#tiltDegrees'),
@@ -49,20 +71,38 @@ export function createHud(root) {
     swatch.className = 'swatch';
     swatch.style.background = block.base;
     const name = document.createElement('span');
+    name.className = 'name';
     name.textContent = block.name;
     const kg = document.createElement('span');
     kg.className = `mass${block.weight < 0 ? ' lift' : ''}`;
-    kg.textContent = mass(block.weight);
+    kg.textContent = massShort(block.weight);
     slot.append(key, swatch, name, kg);
     el.hotbar.appendChild(slot);
     return slot;
   });
 
+  let calloutKey = '';
+
   function update(run) {
+    const inHand = BLOCKS[HOTBAR[run.slot] ?? HOTBAR[0]];
+    if (inHand.name !== calloutKey) {
+      calloutKey = inHand.name;
+      el.callout.innerHTML = '';
+      const name = document.createElement('b');
+      name.textContent = inHand.name;
+      const kg = document.createElement('span');
+      kg.className = 'kg';
+      kg.textContent = mass(inHand.weight);
+      const note = document.createElement('span');
+      note.textContent = ` · ${EFFECT[inHand.name] ?? 'another block'}`;
+      el.callout.append(name, kg, note);
+    }
+
     const climbed = Math.max(0, Math.round(run.height));
     // A player standing on the tower can be a hair above the ring's height; clamp so "41 / 40"
     // never appears before the touch registers.
     el.height.textContent = String(Math.min(BLOCKS_UP, climbed));
+    el.heightFill.style.width = `${Math.min(100, (climbed / BLOCKS_UP) * 100)}%`;
     el.score.textContent = String(Math.round(run.score));
     el.clock.textContent = stamp(run.remaining);
     el.day.textContent = `Sunset · day ${run.dawn}`;

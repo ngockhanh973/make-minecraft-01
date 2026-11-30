@@ -17,7 +17,7 @@ const origin = process.env.BASE_URL ?? 'http://localhost:8080';
 const PLATES = [
   { scene: 'play', file: 'screenshots/1-play.jpg' },
   { scene: 'title', file: 'screenshots/2-title.jpg' },
-  { scene: 'upgrade', file: 'screenshots/3-upgrade.jpg' },
+  { scene: 'lose', file: 'screenshots/3-lose.jpg' },
   { scene: 'end', file: 'screenshots/4-debrief.jpg' },
 ];
 

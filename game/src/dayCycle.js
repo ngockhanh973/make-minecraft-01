@@ -97,6 +97,28 @@ export function createDayCycle(view) {
     return state;
   }
 
+  /**
+   * A staged still's light. The game's own sun swings round to the far side of the island at dusk,
+   * which is right in motion but puts the camera-facing faces in shade in a photograph. Here the sun
+   * disc is hung where the frame wants it and the warm key is raked across the island's near side,
+   * so the island is lit rather than a dark smear under a bright sky.
+   */
+  function stage(sun, key) {
+    view.sunSprite.position.set(sun[0], sun[1], sun[2]);
+    view.sunSprite.scale.setScalar(170);
+    view.sunSprite.material.color.setRGB(1, 0.92, 0.82);
+    lightAt.set(key[0], key[1], key[2]);
+    view.sunLight.color.set(0xffd7a4);
+    view.sunLight.intensity = 2.05;
+    view.rim.color.set(0x9a86ff);
+    view.rim.intensity = 0.55;
+    view.rim.position.set(-key[0], 26, -key[2]);
+    view.hemi.color.set(0xffd2a8);
+    view.hemi.groundColor.set(0x6a4a86);
+    view.hemi.intensity = 1.25;
+    state.golden = 0.86;
+  }
+
   /** Extend the day by `seconds`, keeping the sun where it is on the arc. */
   function addTime(seconds) {
     state.duration += seconds;
@@ -116,5 +138,5 @@ export function createDayCycle(view) {
   }
 
   apply();
-  return { state, update, addTime, remaining, reset, apply };
+  return { state, update, addTime, remaining, reset, apply, stage };
 }

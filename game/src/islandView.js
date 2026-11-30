@@ -2,9 +2,9 @@
 // one merged mesh per block type, an aim outline, and the camera rig that leans with the island.
 // Faces that touch another block are never emitted, so the island's inside costs nothing to draw.
 // The island group, not the camera, carries the lean: the sky stays level while the ground tips.
-import { AIR, HOTBAR } from './blockWeights.js';
-import { COLOURS, LIFT, PLAYER, RING, SEA_RADIUS } from './config.js';
-import { loadBlockTextures, loadSkybox, makeBlockMaterials, makeCloudTexture, makeMoteTexture, makeSkyTexture, makeSunTexture } from './textures.js';
+import { AIR, EARTH, HOTBAR } from './blockWeights.js';
+import { COLOURS, LIFT, PLAYER, RING } from './config.js';
+import { loadBlockTextures, makeBlockMaterials, makeMoteTexture, makeMoonTexture, makeSkyTexture, makeSunTexture } from './textures.js';
 
 // Each face: its normal, and its four corners in counter-clockwise order seen from outside.
 const FACES = [
@@ -67,21 +67,15 @@ export function createIslandView(canvas) {
   );
   scene.add(sky);
 
-  // The sea is a disc whose rim is exactly the horizon ring's radius (see worldGuides): the two
-  // edges land on the same line, so the horizon reads as one crisp cut instead of a band. Fog stays
-  // off it or the far rim would turn the dusk colour and leave a stripe before the ring.
-  const clouds = new THREE.Mesh(
-    new THREE.CircleGeometry(SEA_RADIUS, 128),
-    new THREE.MeshBasicMaterial({ map: makeCloudTexture(THREE), fog: false, depthWrite: false }),
-  );
-  clouds.rotation.x = -Math.PI / 2;
-  clouds.position.y = LIFT.cloudLine - 1.5;
-  clouds.renderOrder = 1;
-  scene.add(clouds);
-
   const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeSunTexture(THREE), fog: false, depthWrite: false, transparent: true }));
   sunSprite.scale.set(110, 110, 1);
   scene.add(sunSprite);
+
+  // The second body: a small planet, low and far off, so the sky is a place and not a backdrop.
+  const moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeMoonTexture(THREE), fog: false, depthWrite: false, transparent: true }));
+  moonSprite.scale.set(46, 46, 1);
+  moonSprite.position.set(-273, 126, -62);
+  scene.add(moonSprite);
 
   const hemi = new THREE.HemisphereLight(0xffdcb0, 0x2a6b74, 1.05);
   scene.add(hemi);
@@ -102,11 +96,63 @@ export function createIslandView(canvas) {
   const blocksGroup = new THREE.Group();
   island.add(blocksGroup);
 
+  // Three cloud layers, all scenery: a far band of square clouds in the sky, the teal sea, and a
+  // blocky skirt hanging just under the crust. The skirt is a child of the island, so it tips with
+  // it and the underside of the island always sits in cloud with sky showing through the gaps.
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xfffaf0 });
+  const cloudShade = new THREE.MeshLambertMaterial({ color: 0xffd9b4 });
+  let seed = 20261129;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // The sea of clouds, built out of blocks like everything else the game says it is. A far field of
+  // pale boxes at the cloud line with real gaps between them, so the sky shows through underneath
+  // and the island hangs over a body of cloud instead of a flat teal plane.
+  const cloudSea = new THREE.Group();
+  for (let i = 0; i < 190; i += 1) {
+    const angle = rnd() * Math.PI * 2;
+    const dist = 26 + Math.sqrt(rnd()) * 300;
+    const w = 6 + rnd() * 15;
+    const d = 6 + rnd() * 15;
+    const h = 1.4 + rnd() * 3.6;
+    const bank = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), i % 4 === 0 ? cloudShade : cloudMat);
+    bank.add(base);
+    if (i % 3 !== 0) {
+      const puff = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, h * 0.9, d * 0.55), cloudMat);
+      puff.position.set((rnd() - 0.5) * w * 0.4, h * 0.75, (rnd() - 0.5) * d * 0.4);
+      bank.add(puff);
+    }
+    bank.position.set(Math.cos(angle) * dist, LIFT.cloudLine - 1.5 + (rnd() - 0.3) * 1.8, Math.sin(angle) * dist);
+    bank.rotation.y = rnd() * 0.8;
+    cloudSea.add(bank);
+  }
+  scene.add(cloudSea);
+
+  const skirt = new THREE.Group();
+  for (let i = 0; i < 18; i += 1) {
+    const angle = (i / 18) * Math.PI * 2 + rnd() * 0.5;
+    const dist = 5.5 + rnd() * 9.5;
+    const y = -4.4 - rnd() * 5.4;
+    const w = 1.5 + rnd() * 2.4;
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(w, w * (0.5 + rnd() * 0.32), w),
+      i % 4 === 0 ? cloudShade : cloudMat,
+    );
+    box.position.set(Math.cos(angle) * dist, y, Math.sin(angle) * dist);
+    box.rotation.y = rnd() * 0.7;
+    skirt.add(box);
+  }
+  island.add(skirt);
+
   const materials = makeBlockMaterials(THREE);
   // The photographs load while the page settles; the painted faces show until they arrive.
-  const assetsReady = Promise.all([loadBlockTextures(THREE, materials), loadSkybox(THREE, sky.material)]);
+  const assetsReady = Promise.all([loadBlockTextures(THREE, materials)]);
   const meshes = new Map();
-  for (const id of HOTBAR) {
+  // Every block the scene draws, including the earth band, which is generated but never held.
+  for (const id of [...HOTBAR, EARTH]) {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), materials[id]);
     blocksGroup.add(mesh);
     meshes.set(id, mesh);
@@ -239,7 +285,7 @@ export function createIslandView(canvas) {
   return {
     THREE, renderer, scene, camera, sky,
     islandGroup: island, blocksGroup, materials, moteTexture,
-    sunSprite, sunLight, hemi, rim, bounce,
+    sunSprite, sunLight, hemi, rim, bounce, moonSprite,
     attachWorld, markDirty, setHighlight, applyTilt, placeCamera, aim, leanUp, toWorld, resize, render, syncCamera,
     assetsReady,
     ringHeight: RING,

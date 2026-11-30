@@ -2,7 +2,7 @@
 // while the teal cloud sea, the sun disc and the soft mote that dust and the ring's halo share are
 // still painted in code. The painted faces below stay as the fallback, so the island is solid even
 // if a picture never loads.
-import { BLOCKS, HOTBAR } from './blockWeights.js';
+import { BLOCKS, EARTH, HOTBAR } from './blockWeights.js';
 
 /** Pixel size of one painted block face. Nearest-neighbour filtering keeps the voxel look. */
 const TILE = 16;
@@ -118,6 +118,19 @@ function paintFace(block) {
       ctx.stroke();
       break;
     }
+    case 'Earth': {
+      // Root crumbs and pebbles in packed soil: dark dots, one pale stone, a vertical root line.
+      for (let i = 0; i < 9; i += 1) {
+        ctx.fillStyle = shift(block.trim, Math.floor(rand() * 30) - 14);
+        ctx.fillRect(Math.floor(rand() * (TILE - 2)), Math.floor(rand() * (TILE - 2)), 2, 2);
+      }
+      ctx.fillStyle = '#c9a06c';
+      ctx.fillRect(4, 11, 2, 1);
+      ctx.fillRect(10, 4, 1, 1);
+      ctx.fillStyle = shift(block.trim, -22);
+      ctx.fillRect(8, 1, 1, 6);
+      break;
+    }
     default:
       break;
   }
@@ -126,7 +139,8 @@ function paintFace(block) {
 
 export function makeBlockMaterials(THREE) {
   const out = [null];
-  for (const id of HOTBAR) {
+  // Earth is generated into the island but never held, so it is built with the same rules.
+  for (const id of [...HOTBAR, EARTH]) {
     const block = BLOCKS[id];
     const texture = new THREE.CanvasTexture(paintFace(block));
     texture.magFilter = THREE.NearestFilter;
@@ -222,15 +236,23 @@ export async function loadSkybox(THREE, material) {
   return true;
 }
 
-/** The dome: deep plum overhead fading through burnt orange to cream at the cloud line. */
+/** The dome: purple overhead into pink, burnt orange and cream at the cloud line. */
 export function makeSkyTexture(THREE) {
   const el = canvasOf(64);
   const ctx = el.getContext('2d');
+  // The dome's equator (v = 0.5) is the horizon, and the canvas runs from the zenith (bottom of the
+  // texture) to below the horizon (top). So the purple sits at the end that maps to the sky's crown.
   const grad = ctx.createLinearGradient(0, 0, 0, 64);
-  grad.addColorStop(0, '#8f2f3f');
-  grad.addColorStop(0.44, '#f2713c');
-  grad.addColorStop(0.70, '#ffb063');
-  grad.addColorStop(1, '#ffe2ad');
+  grad.addColorStop(0, '#2a1a38');
+  grad.addColorStop(0.26, '#4d2a52');
+  grad.addColorStop(0.42, '#8a3a58');
+  grad.addColorStop(0.478, '#c25065');
+  grad.addColorStop(0.5, '#ff8f4a');
+  grad.addColorStop(0.56, '#ffb06a');
+  grad.addColorStop(0.66, '#ffcf9e');
+  grad.addColorStop(0.76, '#ffd9b6');
+  grad.addColorStop(0.88, '#bb5578');
+  grad.addColorStop(1, '#5e2a70');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 64);
   const texture = new THREE.CanvasTexture(el);
@@ -238,29 +260,44 @@ export function makeSkyTexture(THREE) {
   return texture;
 }
 
-/** The cloud sea: teal water with pale foam blooms, tiled far across the plane under the island. */
+/**
+ * The cloud sea: a field of square cloud tops, not a flat colour wash. Eight shades of teal in 16 px
+ * blocks, with bright foam banks and deep troughs, tiled far across the plane under the island.
+ */
 export function makeCloudTexture(THREE) {
   const size = 128;
+  const cell = 8;
   const el = canvasOf(size);
   const ctx = el.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, '#2aa0a0');
-  grad.addColorStop(0.5, '#1a7d86');
-  grad.addColorStop(1, '#3fb7ae');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
+  const SHADES = ['#1d7c85', '#248c8c', '#2a9a97', '#35aaa2', '#48b9ac', '#6ac9ba', '#93dcd0', '#bfeee4'];
   const rand = noise(11);
-  for (let i = 0; i < 96; i += 1) {
-    const r = 3 + rand() * 9;
-    ctx.fillStyle = rand() > 0.55 ? 'rgba(198,240,232,0.30)' : 'rgba(10,60,70,0.22)';
-    ctx.beginPath();
-    ctx.ellipse(rand() * size, rand() * size, r, r * 0.55, 0, 0, Math.PI * 2);
-    ctx.fill();
+  for (let y = 0; y < size; y += cell) {
+    for (let x = 0; x < size; x += cell) {
+      ctx.fillStyle = SHADES[Math.floor(rand() * SHADES.length)];
+      ctx.fillRect(x, y, cell, cell);
+      // A one-pixel lip on two edges gives every square cell a lit top and a shaded bottom.
+      ctx.fillStyle = 'rgba(255, 246, 214, 0.18)';
+      ctx.fillRect(x, y, cell, 1);
+      ctx.fillStyle = 'rgba(8, 52, 62, 0.16)';
+      ctx.fillRect(x, y + cell - 1, cell, 1);
+    }
+  }
+  // Foam banks: clusters of very pale cells, so the sea has structure at any crop.
+  for (let i = 0; i < 9; i += 1) {
+    const cx = Math.floor(rand() * (size / cell)) * cell;
+    const cy = Math.floor(rand() * (size / cell)) * cell;
+    for (let k = 0; k < 5; k += 1) {
+      const x = (cx + Math.floor(rand() * 3) * cell) % size;
+      const y = (cy + Math.floor(rand() * 3) * cell) % size;
+      ctx.fillStyle = rand() > 0.4 ? 'rgba(214, 250, 242, 0.55)' : 'rgba(255, 250, 232, 0.6)';
+      ctx.fillRect(x, y, cell, cell);
+    }
   }
   const texture = new THREE.CanvasTexture(el);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(14, 14);
+  texture.magFilter = THREE.NearestFilter;
   if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
@@ -276,6 +313,37 @@ export function makeSunTexture(THREE) {
   grad.addColorStop(1, 'rgba(255,120,60,0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(el);
+  if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/**
+ * The second body: a small pale planet hanging in the sunset, half in shade, with a faint halo.
+ * One more round shape in a sky of squares, so the sky has depth without another cloud.
+ */
+export function makeMoonTexture(THREE) {
+  const el = canvasOf(128);
+  const ctx = el.getContext('2d');
+  const halo = ctx.createRadialGradient(64, 64, 24, 64, 64, 62);
+  halo.addColorStop(0, 'rgba(255, 226, 196, 0.55)');
+  halo.addColorStop(1, 'rgba(255, 180, 150, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, 128, 128);
+  const body = ctx.createRadialGradient(50, 48, 6, 64, 64, 30);
+  body.addColorStop(0, '#fff4e2');
+  body.addColorStop(0.62, '#f3cfc4');
+  body.addColorStop(1, '#c58f9f');
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(64, 64, 28, 0, Math.PI * 2);
+  ctx.fill();
+  // The terminator: the side away from the sun sits in violet shade.
+  ctx.fillStyle = 'rgba(96, 52, 92, 0.42)';
+  ctx.beginPath();
+  ctx.arc(78, 58, 28, 0, Math.PI * 2);
+  ctx.arc(70, 58, 26, 0, Math.PI * 2, true);
+  ctx.fill();
   const texture = new THREE.CanvasTexture(el);
   if ('colorSpace' in texture) texture.colorSpace = THREE.SRGBColorSpace;
   return texture;

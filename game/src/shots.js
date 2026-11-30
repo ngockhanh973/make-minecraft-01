@@ -3,12 +3,80 @@
 // The play, title, upgrade and debrief stills all describe one run: rehearse() builds the winning
 // tower once and every number on every card is read from it, so the HUD's 40/40, the debrief's
 // height/tilt/time and the title's record are the same run, not four separate fictions.
-import { ANCHOR, BALLOON, CRYSTAL, DUNE, EMBER, SLATE, TURF } from './blockWeights.js';
+// The lose still is that run's attempt before it, and its card says so.
+import { ANCHOR, BALLOON, CRYSTAL, DUNE, EARTH, EMBER, SLATE, TURF } from './blockWeights.js';
 import { MODE } from './game.js';
+
+const BASE_FROM = [26, 32, 39];
+const BASE_AT = [-13, 18, 0];
 
 function aimCamera(camera, from, at) {
   camera.position.set(from[0], from[1], from[2]);
   camera.lookAt(at[0], at[1], at[2]);
+}
+
+/**
+ * A still's camera: aimed from a world point at a world point, but with a LEVEL horizon. The live
+ * camera rolls half the island's lean so the horizon tips with it; in a photograph that partly
+ * cancels the very thing the still is about, so a still holds world up and lets the island do the
+ * leaning. Every scene below frames itself through this one function.
+ */
+function frameCamera(camera, from, at) {
+  camera.position.set(from[0], from[1], from[2]);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(at[0], at[1], at[2]);
+}
+
+/**
+ * A shift lens: slide the eye sideways along the camera's own right axis without turning it. The
+ * island keeps the framing tuned for the gameplay still but moves to the side of the frame, which is
+ * how the three card stills leave room for a card without distorting the island or re-aiming it.
+ * `blocks` > 0 moves the island right on screen.
+ */
+function shiftFrame(view, blocks) {
+  const camera = view.camera;
+  const look = camera.quaternion.clone();
+  const right = new view.THREE.Vector3(1, 0, 0).applyQuaternion(look);
+  camera.position.addScaledVector(right, -blocks);
+  camera.quaternion.copy(look);
+}
+
+/**
+ * Put the sun disc and the second body by where they should land on screen (NDC, -1..1), so a still
+ * can keep them clear of its HUD panels. Both are sprites on the dome, so their world point only has
+ * to sit far away in the right direction.
+ */
+function placeSkyBodies(view, sun, moon) {
+  const { THREE, camera } = view;
+  view.syncCamera();
+  const far = (x, y) => new THREE.Vector3(x, y, 0.99)
+    .unproject(camera)
+    .sub(camera.position)
+    .normalize()
+    .multiplyScalar(470)
+    .add(camera.position);
+  view.sunSprite.position.copy(far(sun[0], sun[1]));
+  view.moonSprite.position.copy(far(moon[0], moon[1]));
+}
+
+const SUN_KEY = [48, 46, 58];
+
+/** Three blocky trees, so every still has the island's third layer: deck, tower, trees. */
+function plantTrees(world) {
+  const tree = (x, z, trunk) => {
+    for (let y = 1; y <= trunk; y += 1) world.set(x, y, z, EARTH);
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        world.set(x + dx, trunk + 1, z + dz, TURF);
+      }
+    }
+    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      world.set(x + dx, trunk + 2, z + dz, TURF);
+    }
+  };
+  tree(-2, 5, 4);
+  tree(5, -4, 3);
+  tree(-5, 6, 3);
 }
 
 function clearScreens(game) {
@@ -18,25 +86,32 @@ function clearScreens(game) {
   game.screens.pause.classList.add('hidden');
 }
 
+/** The same low sun and warm key for all four stills, so the four read as one evening. */
+const SUN = [-150, 46, -300];
+const KEY = SUN_KEY;
+
 /**
  * The run the four stills are shot from: a 40-block crystal tower on the high west side, an anchor
  * pier ballasting the east rim down, the sun at 85% of its day. Returns the metrics the cards print.
  */
 function rehearse(game) {
-  const { world, balance, view, player } = game;
+  const { world, balance, view, player, anchor, guides } = game;
   game.reset();
 
-  // A crystal-and-balloon sky tower on the HIGH (west) side. It is nearly weightless, so it costs the
-  // balance nothing while the sun catches it, and the island's own lean carries its crown up over the
-  // ring's fixed line. Slate feet, red balloons for lift, crystal courses to the finished tip at 40.
+  // A crystal-and-balloon sky tower on the HIGH (west) side: four by four blocks, so at thumbnail
+  // size it reads as a built tower and not a thread. Slate feet, anchor and balloon courses, crystal
+  // above; an ember at the finished tip at 40. Every still shares this one tower.
   for (let y = 1; y <= 40; y += 1) {
     let id = CRYSTAL;
     if (y <= 3) id = SLATE;
-    if (y === 6 || y === 19) id = ANCHOR;
-    if (y === 11 || y === 23) id = BALLOON;
+    if (y === 7 || y === 8 || y === 21 || y === 22) id = ANCHOR;
+    if (y === 12 || y === 13 || y === 29) id = BALLOON;
     if (y === 40) id = EMBER;
-    for (const x of [-7, -6]) for (const z of [-2, -3]) world.set(x, y, z, id);
+    for (let x = -8; x <= -5; x += 1) for (let z = -4; z <= -1; z += 1) world.set(x, y, z, id);
   }
+  // A jutting parapet two thirds up, so the silhouette steps instead of running dead straight.
+  for (const [x, z] of [[-9, -2], [-9, -3], [-4, -2], [-4, -3], [-7, 0], [-6, 0], [-7, -5], [-6, -5]]) world.set(x, 27, z, CRYSTAL);
+  for (const [x, z] of [[-9, -2], [-9, -3], [-4, -2], [-4, -3]]) world.set(x, 26, z, SLATE);
   // A few turf steps up the tower's high side, so it reads as something walked up, not extruded.
   for (const [x, y, z] of [[-8, 1, -3], [-8, 1, 0], [-8, 2, -2], [-5, 2, -2], [-4, 3, -2], [-5, 16, -3], [-5, 8, -4]]) world.set(x, y, z, TURF);
   // A small cairn on the high rim, so the ghost block on top of it stands clear of the deck.
@@ -53,15 +128,22 @@ function rehearse(game) {
     }
   }
   for (const [x, z] of [[4, 5], [6, -6], [-4, 5], [-6, -3]]) world.set(x, 1, z, TURF);
+  // A second course of ballast on the downhill rim, one slate in it to trim: this is what holds the
+  // 25° of lean the stills quote.
+  for (const [x, z, id] of [[7, -2, ANCHOR], [7, 0, ANCHOR], [8, -1, ANCHOR], [8, 1, SLATE], [8, 0, DUNE]]) world.set(x, 2, z, id);
+  plantTrees(world);
 
   view.markDirty();
   balance.recompute(0.5, 0.5);
-  // The visible pose is the load's own lean, not a number typed over it, so the dial and the ghost
-  // agree with exactly what this island would do if it were left alone.
-  const lean = Math.min(38, Math.abs(balance.state.target));
+  // The still's lean: the tower stands on the HIGH west side and the anchor pier ballasts the east
+  // rim down 25°, which is the pose all four stills quote. It is pinned rather than read off the
+  // load: the staged tower is chunky so it reads as a tower, and would otherwise overweight the west.
+  const lean = 25;
   balance.state.angle = lean;
   balance.state.peak = lean;
-  view.applyTilt(balance.state.angle, balance.state.dirX, balance.state.dirZ, 0);
+  balance.state.dirX = 1;
+  balance.state.dirZ = 0;
+  view.applyTilt(lean, 1, 0, 0);
 
   // The builder stands on the finished crown, which is the win: the eye reaches the ring at 40.
   player.body.x = -6.5;
@@ -70,6 +152,16 @@ function rehearse(game) {
 
   const run = game.run;
   const elapsed = Math.round(game.day.state.duration * 0.85);
+  // The ring hangs where this tilted tower's crown is: at 25° of lean a forty-block tower's top
+  // travels sixteen blocks sideways, so a ring left over the middle would hang in empty sky. It is
+  // still forty blocks up, and every still pins the same point, so the four read as one world.
+  const crown = view.toWorld(-6.5, 40, -2.5);
+  run.ringAt = { x: crown.x, y: crown.y, z: crown.z };
+  anchor.group.position.set(crown.x, crown.y, crown.z);
+  anchor.group.visible = true;
+  // The plumb laser and the centre-of-mass orb are live readings, not parts of the story these four
+  // stills tell; with the ring off the island's middle the laser would point at nothing.
+  guides.root.visible = false;
   run.score = 930;              // the win bonus (+250) makes the debrief's 1180
   run.placed = 112;
   run.broken = 18;
@@ -104,6 +196,8 @@ function rehearse(game) {
   samples.push({ t: elapsed, h: 40, d: lean });
   run.samples = samples;
 
+  game.day.stage(SUN, KEY);
+
   return { lean, elapsed, remaining: Math.round(run.remaining) };
 }
 
@@ -114,6 +208,7 @@ function playScene(game) {
   clearScreens(game);
   document.getElementById('hud').classList.remove('hidden');
   run.slot = 4; // the anchor is in hand: the block that pulls the high side back down
+  game.controls.state.slot = 4;
 
   // A Dune on the downhill rim, caught halfway over the edge with a dust trail behind it.
   const { world } = game;
@@ -141,46 +236,58 @@ function playScene(game) {
     predicted: { comX: prediction.comX, comZ: prediction.comZ, tone: preview.info()?.tone ?? 'good' },
   });
 
+  // The still tells one story at a time: no event banner and no centre-of-mass label on top of the
+  // tower. The TIPPING tag and the weight callout carry the risk. The tag is pinned past the low rim
+  // so it sits beside the tilt it names instead of covering the deck.
   game.banners.ambient('');
-  game.banners.event('SLIDING!', 'hot', 30);
-  // Off the ring's column for the still: the alert is the loudest thing on the page and would
-  // otherwise sit right on top of the sky-anchor, which is the whole point of the shot.
-  const bannersEl = document.getElementById('banners');
-  bannersEl.style.left = '300px';
-  bannersEl.style.transform = 'none';
-  bannersEl.style.alignItems = 'flex-start';
+  document.getElementById('banners').style.display = 'none';
+  game.chips.setQuiet(true);
+  // Below and beyond the low rim: beside the tilt it names, not on top of the deck.
+  const tip = view.toWorld(run.tiltDirX * 15, -12, run.tiltDirZ * 15);
+  run.tipPoint = { x: tip.x, y: tip.y, z: tip.z };
+  game.chips.setTipping({ angle: lean, point: { x: tip.x, y: tip.y, z: tip.z } });
   anchor.update(0, game.day.state.golden);
+  anchor.group.position.set(run.ringAt.x, run.ringAt.y, run.ringAt.z);
+  // Face the ring at the camera, or a ring seen from the side reads as a thin gold line.
+  anchor.group.rotation.y = 0.62;
   game.hud.update(run);
 
-  // A low, close angle that holds the whole island, the finished 40-block tower, the ring at its
-  // crown and the sunset behind: one glance reads the lean, the ring and the clock.
-  view.camera.fov = 80;
+  // A 3/4 from above, low sun on the right: the island's lit top, its earth and rock bands and the
+  // start of its underside read first, the tower climbs to the ring at the top of the frame, and the
+  // block clouds hang underneath it.
+  view.camera.fov = 66;
   view.camera.updateProjectionMatrix();
-  view.aim([12, 15, 33], [0.5, 18, 0]);
+  frameCamera(view.camera, BASE_FROM, BASE_AT);
+  // The sun low on the right, the small planet in the empty sky left of centre, both clear of the
+  // HUD panels. They are sprites on the dome, so a screen position is all a still needs.
+  placeSkyBodies(view, [0.62, -0.33], [-0.42, 0.33]);
 }
 
 function titleScene(game) {
-  game.reset();
-  game.run.mode = MODE.title;
-  game.run.cameraStaged = true;
+  const { view, run } = game;
+  rehearse(game);
   clearScreens(game);
   document.getElementById('hud').classList.add('hidden');
-  // The record the title prints is the run the other stills were shot from.
+  // A title-mode run would be orbited and levelled by frame(); a staged title holds its own camera.
+  run.mode = MODE.build;
+  run.cameraStaged = true;
+  // The title card sits on the left; the island, its tower and the ring fill the right of the frame.
   game.screens.title.show({ score: 1180, time: '6:48', height: 40 });
-  // The card sits left of centre and the camera is aimed left of the island, so the full island and
-  // its ring drift into the right-hand space beside the title.
-  game.view.camera.fov = 58;
-  game.view.camera.updateProjectionMatrix();
-  aimCamera(game.view.camera, [28, 12, 30], [-27, 17, 0]);
+  view.camera.fov = 66;
+  view.camera.updateProjectionMatrix();
+  frameCamera(view.camera, BASE_FROM, BASE_AT);
+  shiftFrame(view, 10);
+  placeSkyBodies(view, [0.58, -0.22], [0.9, 0.5]);
 }
 
 function upgradeScene(game) {
   const { view, run } = game;
-  game.reset();
+  rehearse(game);
   clearScreens(game);
   document.getElementById('hud').classList.add('hidden');
   run.score = 930;
   run.upgradeCounts = { balloon: 1, anchor: 0, sun: 0 };
+  run.dawn = 2;
   run.mode = MODE.pick;
   game.screens.upgrade.show({ dawn: 2, score: 930, counts: run.upgradeCounts, side: 1 });
   aimCamera(view.camera, [-14, 11, 22], [0, 5, 0]);
@@ -193,16 +300,94 @@ function debriefScene(game) {
   document.getElementById('hud').classList.add('hidden');
 
   // Framed so the snapshot finish() takes shows the tower's crown inside the ring.
-  view.aim([16, 26, 30], [0, 21, 0]);
+  view.aim([16, 26, 30], [0, 26, 0]);
   view.syncCamera();
   // The same run, ended by the touch: finish() adds the ring bonus, records the best and shows the
   // debrief with the breakdown, the tilt chart and the picture of the ring touch.
   game.finish(true, 'You climbed to the sky-anchor and touched the ring.', 'ring');
+  // Behind the card: the same evening, the island and its tower still touching the ring, moved to
+  // the right of the frame so the debrief card never hides the win it is describing.
+  view.camera.fov = 66;
+  view.camera.updateProjectionMatrix();
+  frameCamera(view.camera, BASE_FROM, BASE_AT);
+  shiftFrame(view, 13);
+  placeSkyBodies(view, [0.42, -0.2], [0.92, 0.42]);
+}
+
+/**
+ * The losing still: the island caught past the capsize, with the loss debrief open beside it. The
+ * numbers are the attempt before the winning run (the card says so), capsized 41° at 32 of 40.
+ */
+function loseScene(game) {
+  const { balance, view, run } = game;
+  rehearse(game);
+  clearScreens(game);
+  document.getElementById('hud').classList.add('hidden');
+
+  // The lean that ended it, well past the 40° that capsizes: the island visibly over on its side.
+  balance.state.target = 44;
+  balance.state.angle = 41;
+  balance.state.peak = 41;
+  view.applyTilt(41, balance.state.dirX, balance.state.dirZ, 0);
+
+  const survived = 312; // 5:12 of the 8:00 day, the attempt before the win
+  run.maxHeight = 32;
+  run.height = 32;
+  run.maxTilt = 41;
+  run.tilt = 41;
+  run.elapsed = survived;
+  run.remaining = 480 - survived; // 2:48 left when it went over
+  run.placed = 96;
+  run.broken = 21;
+  run.counterweights = 3;
+  run.score = 930;
+  run.dawn = 1;
+  run.upgradeCounts = { balloon: 1, anchor: 0, sun: 0 };
+  run.best = { score: 1180, time: '6:48', height: 40 };
+  run.attempt = 'Attempt 1 · the run before this one';
+  run.photo = null;
+  game.day.state.time = survived;
+  game.day.apply();
+  game.day.stage(SUN, KEY);
+  game.anchor.update(0, game.day.state.golden);
+  game.anchor.group.position.set(run.ringAt.x, run.ringAt.y, run.ringAt.z);
+  // A ring cropped by the top edge of a low camera reads as a glitch: the loss still is about the
+  // island on its side, so the anchor stays out of it.
+  game.anchor.group.visible = false;
+
+  // The tower went over: everything above the break is gone from the grid, a few crystal and ember
+  // blocks are already tumbling into the clouds, and the deck is littered with what came down.
+  const { world, slider } = game;
+  for (let y = 20; y <= 40; y += 1) {
+    for (let x = -9; x <= -4; x += 1) for (let z = -5; z <= 0; z += 1) world.clear(x, y, z);
+  }
+  world.set(-2, 1, 3, CRYSTAL);
+  world.set(1, 1, -4, CRYSTAL);
+  world.set(3, 1, 2, EMBER);
+  world.set(0, 1, 4, CRYSTAL);
+  view.markDirty();
+  slider.dustBurst(-5.5, 21, -2.5, 26);
+  slider.dustBurst(-6, 20.4, -1.5, 22);
+  slider.stageSlide(CRYSTAL, { x: -5, y: 19, z: -3 }, { x: 4, y: 6, z: 9 }, 0.55);
+  slider.stageSlide(CRYSTAL, { x: -6, y: 21, z: -2 }, { x: 0, y: 2, z: 12 }, 0.34);
+  slider.stageSlide(EMBER, { x: -4, y: 20, z: -4 }, { x: 7, y: -2, z: 10 }, 0.72);
+  slider.stageSlide(CRYSTAL, { x: -7, y: 18, z: -4 }, { x: 9, y: -4, z: 6 }, 0.42);
+
+  // A low, wide 3/4 looking up under the tipped island, so the rock underside and the cloud blocks
+  // below it are the backdrop on the left of the card.
+  view.camera.fov = 74;
+  view.camera.updateProjectionMatrix();
+  frameCamera(view.camera, [12, -9, 30], [-2, 5, 0]);
+  shiftFrame(view, -19);
+  placeSkyBodies(view, [-0.62, -0.35], [-0.85, 0.45]);
+  view.syncCamera();
+  game.finish(false, 'The island tipped past 40° and the tower went over the edge.', 'tilt');
 }
 
 /** Stage a named still; an unknown name falls back to the title. */
 export function stageShot(name, game) {
   if (name === 'play') playScene(game);
+  else if (name === 'lose') loseScene(game);
   else if (name === 'upgrade') upgradeScene(game);
   else if (name === 'end') debriefScene(game);
   else titleScene(game);

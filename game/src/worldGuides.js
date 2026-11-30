@@ -3,10 +3,10 @@
 //   (a) a gold plumb laser dropped from the sky-anchor straight down through the clouds,
 //   (b) the island's centre of mass, an orb hanging on a plumb line that is pulled toward the heavy
 //       side, with the live angle printed beside it (the label itself lives in worldChips.js),
-//   (c) a ghost level plane at the height the island started at, staying dead flat,
-//   (d) a clean horizon line where the flat cloud sea meets the sky.
+//   (c) a ghost level plane at the height the island started at, staying dead flat.
+// The cloud sea itself is built of blocks in islandView, so there is no flat horizon line to draw.
 // The camera's half-roll is islandView's job; this module only draws the references.
-import { LIFT, RING, SEA_RADIUS } from './config.js';
+import { LIFT, RING } from './config.js';
 import { makeBeamTexture, makeLevelGridTexture } from './textures.js';
 
 /** The level plane is drawn this far above the island's original floor, so it never z-fights. */
@@ -132,24 +132,6 @@ export function createWorldGuides(view) {
   levelEdge.rotation.x = -Math.PI / 2;
   levelEdge.position.y = LEVEL_Y;
   root.add(levelEdge);
-
-  // ---------- (d) the flat cloud horizon ----------
-  const horizon = new THREE.Mesh(
-    new THREE.CylinderGeometry(SEA_RADIUS, SEA_RADIUS, 1.3, 128, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0xffeccb,
-      transparent: true,
-      opacity: 0.75,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-    }),
-  );
-  horizon.position.y = LIFT.cloudLine - 1.5;
-  // After the sea disc, so the bright rim sits on top of the water's edge rather than z-fighting it.
-  horizon.renderOrder = 2;
-  root.add(horizon);
 
   // Points handed out to the labels each frame (world space, reused, never mutated by the caller).
   const comPoint = new THREE.Vector3();

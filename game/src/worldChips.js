@@ -5,12 +5,21 @@
 export function createWorldChips(root) {
   const comEl = root.querySelector('#comChip');
   const previewEl = root.querySelector('#previewChip');
+  const ringEl = root.querySelector('#ringChip');
+  const tippingEl = root.querySelector('#tippingChip');
   const vector = { x: 0, y: 0 };
 
   let com = null;      // { point, angle, side }
   let preview = null;  // tiltPreview's info object (or null)
+  let ring = null;     // world point just under the sky-anchor ring
+  let tipping = null;  // { point, angle } while the lean is dangerous
   let comKey = '';
   let previewKey = '';
+  let tippingKey = '';
+  // A staged still can keep only the labels it is telling a story with; the live HUD never does.
+  let quiet = false;
+
+  ringEl.innerHTML = '<b>RING 40</b>';
 
   const DIRS = ['FALLS EAST', 'FALLS SOUTH', 'FALLS WEST', 'FALLS NORTH'];
 
@@ -22,7 +31,7 @@ export function createWorldChips(root) {
   /** The orb's label: the angle it is riding at and the side it is being pulled toward. */
   function setCom(point, angle, dirX, dirZ) {
     com = point ? { point, angle: Math.abs(angle), side: sideOf(dirX, dirZ) } : null;
-    if (!com) {
+    if (!com || quiet) {
       comEl.classList.add('hidden');
       return;
     }
@@ -41,7 +50,7 @@ export function createWorldChips(root) {
   /** The ghost block's label: the lean before, the lean after, and the verdict. */
   function setPreview(info) {
     preview = info;
-    if (!info) {
+    if (!info || quiet) {
       previewEl.classList.add('hidden');
       return;
     }
@@ -71,6 +80,32 @@ export function createWorldChips(root) {
     previewEl.append(big, small);
   }
 
+  /** Pin the "RING 40" tag under the gold ring, so the goal is named in the world. */
+  function setRing(point) {
+    ring = point;
+    ringEl.classList.toggle('hidden', !point);
+  }
+
+  /** A red warning pinned to the low rim once the island is leaning dangerously. */
+  function setTipping(info) {
+    tipping = info;
+    if (!info) {
+      tippingEl.classList.add('hidden');
+      return;
+    }
+    const key = info.angle.toFixed(0);
+    if (key !== tippingKey) {
+      tippingKey = key;
+      tippingEl.innerHTML = '';
+      const big = document.createElement('b');
+      big.textContent = 'TIPPING!';
+      const small = document.createElement('span');
+      // The number travels with the label, so "25°" is readable even at thumbnail size.
+      small.textContent = `TILT ${key}° →`;
+      tippingEl.append(big, small);
+    }
+  }
+
   function project(point, view) {
     const w = view.renderer.domElement.clientWidth || window.innerWidth;
     const h = view.renderer.domElement.clientHeight || window.innerHeight;
@@ -80,13 +115,25 @@ export function createWorldChips(root) {
     return { x: vector.x, y: vector.y, behind: p.z > 1 };
   }
 
+  /** Pin without clamping: a tag whose world point is off frame simply hides. */
+  function pinExact(el, at, view) {
+    const w = view.renderer.domElement.clientWidth || window.innerWidth;
+    const h = view.renderer.domElement.clientHeight || window.innerHeight;
+    const outside = at.behind || at.x < 0 || at.x > w || at.y < 0 || at.y > h;
+    el.classList.toggle('hidden', outside);
+    if (outside) return;
+    el.style.left = `${Math.round(at.x)}px`;
+    el.style.top = `${Math.round(at.y)}px`;
+  }
+
   /** Keep a label inside the frame even when its world point rides off an edge. */
   function pin(el, at, view) {
     const w = view.renderer.domElement.clientWidth || window.innerWidth;
     const h = view.renderer.domElement.clientHeight || window.innerHeight;
     const half = (el.offsetWidth || 220) / 2 + 8;
+    const bottom = h - (el.offsetHeight || 44) - 40;
     const x = Math.min(w - half, Math.max(half, at.x));
-    const y = Math.max(54, at.y);
+    const y = Math.max(54, Math.min(bottom, at.y));
     el.style.left = `${Math.round(x)}px`;
     el.style.top = `${Math.round(y)}px`;
     el.classList.toggle('hidden', at.behind);
@@ -96,6 +143,8 @@ export function createWorldChips(root) {
   function place(view) {
     if (com) pin(comEl, project(com.point, view), view);
     if (preview) pin(previewEl, project(preview.point, view), view);
+    if (ring) pinExact(ringEl, project(ring, view), view);
+    if (tipping) pin(tippingEl, project(tipping.point, view), view);
     comEl.style.marginLeft = '0px';
     if (com && preview) {
       // The ghost and the orb often sit a block apart, which stacks their labels on top of each
@@ -107,10 +156,20 @@ export function createWorldChips(root) {
     }
   }
 
+  /** Show only the ring tag and the tipping tag (the staged gameplay still). */
+  function setQuiet(on) {
+    quiet = on;
+    if (on) {
+      comEl.classList.add('hidden');
+      previewEl.classList.add('hidden');
+    }
+  }
+
   function clear() {
     setCom(null, 0, 0, 0);
     setPreview(null);
+    setTipping(null);
   }
 
-  return { setCom, setPreview, place, clear };
+  return { setCom, setPreview, setRing, setTipping, setQuiet, place, clear };
 }
