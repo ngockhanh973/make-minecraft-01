@@ -80,5 +80,5 @@ export function createSkyAnchor(view) {
     return Math.hypot(point.x - group.position.x, point.y - group.position.y, point.z - group.position.z) < TOUCH_RADIUS;
   }
 
-  return { group, update, touchesWorld, height: RING };
+  return { group, beam, update, touchesWorld, height: RING };
 }

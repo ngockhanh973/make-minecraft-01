@@ -89,6 +89,12 @@ export function createIslandView(canvas) {
   const rim = new THREE.DirectionalLight(0xa17cff, 0);
   rim.position.set(55, 30, -40);
   scene.add(rim);
+  // A warm fill from the camera's own side. A staged still's key rakes the island from one quarter,
+  // which leaves the near-left faces almost black; this lifts them back to readable colour without
+  // touching the sunset mood or the direction the sun is lighting from.
+  const fill = new THREE.DirectionalLight(0xffd6aa, 0);
+  fill.position.set(-70, 34, 70);
+  scene.add(fill);
 
   // Everything on the island lives in this group, so one rotation leans the entire world.
   const island = new THREE.Group();
@@ -285,7 +291,7 @@ export function createIslandView(canvas) {
   return {
     THREE, renderer, scene, camera, sky,
     islandGroup: island, blocksGroup, materials, moteTexture,
-    sunSprite, sunLight, hemi, rim, bounce, moonSprite,
+    sunSprite, sunLight, hemi, rim, bounce, fill, moonSprite,
     attachWorld, markDirty, setHighlight, applyTilt, placeCamera, aim, leanUp, toWorld, resize, render, syncCamera,
     assetsReady,
     ringHeight: RING,

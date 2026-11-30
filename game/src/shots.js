@@ -218,8 +218,8 @@ function stageEmber(game) {
   // The slide cells live in the island's own tilted space, so the screen points are pulled back into
   // that space before they are handed over; the label is then read back from the mesh itself.
   const toLocal = (p) => view.blocksGroup.worldToLocal(p.clone());
-  const from = toLocal(at(-0.3, 0.34, 16));
-  const to = toLocal(at(-0.27, 0.02, 12));
+  const from = toLocal(at(-0.22, 0, 16));
+  const to = toLocal(at(-0.2, -0.28, 12));
   const fall = 0.55;
   const glider = slider.stageSlide(EMBER, from, to, fall);
   glider.mesh.position.copy(new view.THREE.Vector3().lerpVectors(from, to, fall));
@@ -281,8 +281,9 @@ function playScene(game) {
   game.banners.ambient('');
   document.getElementById('banners').style.display = 'none';
   game.chips.setQuiet(true);
-  // Beside the tower, where the lean is, not over the deck.
-  const tip = view.toWorld(-2.5, 8, 2.5);
+  // Pinned over the low rim the island is falling toward, where the TIP OVER warning belongs, and
+  // high enough that the tag never covers the TILT 25° EAST on the weight lens.
+  const tip = view.toWorld(4.5, 10, 5.5);
   run.tipPoint = { x: tip.x, y: tip.y, z: tip.z };
   game.chips.setTipping({ angle: lean, point: { x: tip.x, y: tip.y, z: tip.z } });
   // The warning has a face: a small white ghost beside the red tag, its arrow on the tag.
@@ -290,19 +291,21 @@ function playScene(game) {
   anchor.update(0, game.day.state.golden);
   anchor.group.position.set(run.ringAt.x, run.ringAt.y, run.ringAt.z);
   // Face the ring at the camera, or a ring seen from the side reads as a thin gold line.
-  anchor.group.rotation.y = 0.62;
+  anchor.group.rotation.y = -0.62;
+  // The ring's locator beam climbs straight out of the top of the frame here and reads as a scratch
+  // on the sky, so the still keeps the ring and drops the beam.
+  anchor.beam.visible = false;
   game.hud.update(run);
 
-  // A close hero angle from the downhill rim: the island fills two thirds of the frame, its grass,
-  // earth and rock bands still read as three layers, and the lone tower rises out of the deck through
-  // the top of the frame. The empty sky below the rim is where the weight lens sits.
-  // A 3/4 look at the island from the west, just under the deck: the grass deck, the tower standing
-  // on it and the rock cone hanging beneath all read at once, which is what makes it a Minecraft
-  // island and not a ship. The tower runs out of the top of the frame, so its base on the deck is
-  // the thing the eye is given.
-  view.camera.fov = 48;
+  // A 3/4 look at the island from the west, just at deck height, framed so the whole climb is in the
+  // picture: the grass deck and its rock cone at the bottom, the tower leaning through the middle and
+  // the gold sky-anchor ring closed at its tip near the top. The ring is the objective, so the camera
+  // has to hold all forty blocks of height and cannot crop the tower; the island therefore gives up
+  // some size to it. A wider lens than the game's own pulls the crown into the frame without moving
+  // the eye back far enough to shrink the deck to nothing.
+  view.camera.fov = 75;
   view.camera.updateProjectionMatrix();
-  frameCamera(view.camera, [-14, 2, 14], [-2, 3, -1]);
+  frameCamera(view.camera, [-21, 3, 21], [-4, 9.5, -2]);
   // The sun low on the right, the small planet in the empty sky left of centre, both clear of the
   // HUD panels. They are sprites on the dome, so a screen position is all a still needs.
   placeSkyBodies(view, [0.78, 0.14], [-0.44, 0.36]);

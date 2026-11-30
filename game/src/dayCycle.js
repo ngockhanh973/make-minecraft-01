@@ -115,7 +115,11 @@ export function createDayCycle(view) {
     view.rim.position.set(-key[0], 26, -key[2]);
     view.hemi.color.set(0xffd2a8);
     view.hemi.groundColor.set(0x6a4a86);
-    view.hemi.intensity = 1.25;
+    view.hemi.intensity = 1.5;
+    // A warm fill opposite the key, so the shadow side of the island keeps its block colours.
+    view.fill.color.set(0xffd9b0);
+    view.fill.intensity = 0.62;
+    view.fill.position.set(-key[0], key[1] * 0.6, key[2]);
     state.golden = 0.86;
   }
 

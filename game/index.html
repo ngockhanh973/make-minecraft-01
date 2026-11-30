@@ -196,7 +196,9 @@
   .lens-read { display: none; }
   #hud.read-only .lens-read { display: block; }
   #hud.read-only .lens-hero, #hud.read-only .lens-bar-row, #hud.read-only .lens-roster { display: none; }
-  #hud.read-only #weightLens { right: auto; width: 470px; bottom: 22px; }
+  /* The loss lens sits over the bright cloud sea at the bottom of the frame, so its glass is darker:
+     the READ line has to survive being shrunk to a thumbnail. */
+  #hud.read-only #weightLens { right: auto; width: 470px; bottom: 22px; background: rgba(9, 16, 28, 0.9); }
   #hud.read-only #goalPanel, #hud.read-only #scorePanel,
   #hud.read-only #rulePill, #hud.read-only #readPanel { display: none; }
   /* The loss still keeps the one sunset clock, at 01:12 like every other still. */
@@ -211,8 +213,10 @@
   .read-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .read-row .cap { font-size: 12px; }
   #readBig { font-size: 30px; line-height: 1; font-weight: 900; color: #7fe0d2; font-variant-numeric: tabular-nums; }
-  #readCall { margin-top: 4px; font-size: 28px; line-height: 1.08; font-weight: 900; color: #ffd08a; letter-spacing: 0.01em; }
-  #readCall em { font-style: normal; color: #ff5a35; }
+  #readCall { margin-top: 4px; font-size: 28px; line-height: 1.08; font-weight: 900; color: var(--ink); letter-spacing: 0.01em; }
+  /* The second half of the read is a fact, not a warning, so the whole sentence is one colour: a
+     dark red on navy glass was illegible at thumbnail size. */
+  #readCall em { font-style: normal; color: inherit; }
   .read-note { margin: 3px 0 0; font-size: 18px; font-weight: 900; color: #ff5a35; }
   .lens-decision {
     display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px;
@@ -359,16 +363,17 @@
   .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
   .pick { padding: 8px 11px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-2); }
   .pick b { display: block; font-size: 20px; line-height: 1.1; font-weight: 900; color: var(--gold); letter-spacing: 0.03em; }
-  .pick .plus, .pick .minus { display: block; margin-top: 5px; font-size: 13px; font-weight: 800; line-height: 1.3; }
+  .pick .plus, .pick .minus { display: block; margin-top: 5px; font-size: 17px; font-weight: 900; line-height: 1.22; letter-spacing: 0.01em; }
   .pick .plus { color: #8dea9f; }
   .pick .minus { color: #ffa184; }
   .pick .plus::before { content: "+ "; }
   .pick .minus::before { content: "− "; }
   .pickhead { margin: 12px 0 6px; font-size: 11px; font-weight: 900; letter-spacing: 0.18em; color: var(--ink-dim); text-transform: uppercase; }
 
+  /* One line, because the three opening builds and their numbers are the decision on this card. */
   .keyrows {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 3px 26px; margin-top: 13px; font-size: 13px; color: var(--ink-dim);
+    display: flex; flex-wrap: wrap; gap: 2px 18px;
+    margin-top: 11px; font-size: 13px; color: var(--ink-dim);
   }
   .keyrows b { color: var(--ink); }
 
@@ -534,6 +539,9 @@
   .receipt div + div { border-top: 1px solid rgba(255, 210, 150, 0.14); }
   .receipt .k { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-dim); }
   .receipt .v { font-size: 17px; font-weight: 900; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  /* The pre-ring total is printed as the sum it is, so it is set a size down to stay on one line. */
+  .receipt div.sum .k { font-size: 11px; }
+  .receipt div.sum .v { font-size: 15px; }
   .receipt div.total { background: rgba(255, 196, 71, 0.12); border-radius: 0 0 8px 8px; }
   .receipt div.total .k { color: var(--gold); }
   .receipt div.total .v { font-size: 22px; color: var(--gold); }
@@ -684,12 +692,7 @@
         </div>
       </div>
       <div class="keyrows">
-        <span><b>WASD</b> walk &middot; <b>mouse</b> look</span>
-        <span><b>Space</b> jump &middot; <b>Shift</b> sprint</span>
-        <span><b>Left click</b> break a block</span>
-        <span><b>Right click</b> place a block</span>
-        <span><b>1&ndash;7</b> pick a block</span>
-        <span><b>Esc</b> pause</span>
+        <span><b>WASD</b> walk &middot; <b>mouse</b> look &middot; <b>click</b> break / place &middot; <b>1&ndash;7</b> blocks &middot; <b>Esc</b> pause</span>
       </div>
       <div class="lossline" id="lossLine"></div>
       <button class="cta" id="beginBtn" type="button">BEGIN THE BUILD &rarr;</button>
@@ -734,7 +737,7 @@
 
       <div class="breakdown">
         <h3>Run breakdown</h3>
-        <p>Five parts of the run, graded separately. The weakest one sets the tip below.</p>
+        <p>Five parts of the run, graded separately. The weakest grade sets the overall grade.</p>
         <div class="loss-score hidden" id="lossScore"></div>
         <ul class="loss-stats hidden" id="lossStats"></ul>
         <ul class="breakdown-list" id="breakdownList"></ul>

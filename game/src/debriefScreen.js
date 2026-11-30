@@ -315,13 +315,15 @@ export function createDebriefScreen(root) {
       const ring = POINTS.ring;
       const preRing = Math.round(run.score) - ring;
       const blocks = preRing - tower - saves;
+      // Blocks and BALANCED bonuses are the remainder of the pre-ring score, and there is no single
+      // per-block number to multiply by, so the receipt never prints them as a bare figure: the
+      // pre-ring total is shown as the sum it is, tower + saves + blocks, and that sum is checkable.
       const lines = [
         [`TOWER ${height} × 20`, tower],
         [`COUNTERWEIGHTS ${counterweights} × 25`, saves],
+        ['PRE-RING', `${tower}+${saves}+${blocks} = ${preRing}`, 'sum'],
+        [`RING TOUCH 1 × ${ring}`, ring],
       ];
-      if (blocks > 0) lines.push(['BLOCK POINTS', blocks]);
-      lines.push(['SCORE BEFORE RING', preRing]);
-      lines.push([`RING TOUCH 1 × ${ring}`, ring]);
       el.winReceipt.textContent = '';
       const addLine = (k, v, extra = '') => {
         const row = document.createElement('div');
@@ -331,7 +333,7 @@ export function createDebriefScreen(root) {
         key.textContent = k;
         const value = document.createElement('b');
         value.className = 'v';
-        value.textContent = `= ${v.toLocaleString('en-US')}`;
+        value.textContent = typeof v === 'number' ? `= ${v.toLocaleString('en-US')}` : v;
         row.append(key, value);
         el.winReceipt.appendChild(row);
       };
